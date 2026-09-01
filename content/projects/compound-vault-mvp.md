@@ -2,9 +2,9 @@
 title: Compound Vault MVP
 date: 2026-08-31
 tags: [meta, project]
-source: 
+source:
 links: []
-area: 
+area:
 ---
 
 Project note for building out this vault itself. Outcome: repo scaffold, `/capture` and `/ask`

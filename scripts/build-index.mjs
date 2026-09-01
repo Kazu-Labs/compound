@@ -121,7 +121,8 @@ const index = buildIndex()
 fs.mkdirSync(OUT_DIR, { recursive: true })
 fs.writeFileSync(OUT_FILE, JSON.stringify(index, null, 2))
 console.log(
-  `Indexed ${index.noteCount} notes -> ${path.relative(ROOT, OUT_FILE)} ` +
+  `Indexed ${index.noteCount} note${index.noteCount === 1 ? "" : "s"} -> ` +
+    `${path.relative(ROOT, OUT_FILE)} ` +
     `(${index.orphans.length} orphan${index.orphans.length === 1 ? "" : "s"}, ` +
     `${Object.keys(index.tags).length} tags, ${Object.keys(index.areas).length} areas)`,
 )

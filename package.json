@@ -5,10 +5,6 @@
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/Kazu-Labs/compound.git"
-  },
   "scripts": {
     "quartz": "./quartz/bootstrap-cli.mjs",
     "index": "node scripts/build-index.mjs",

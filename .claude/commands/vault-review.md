@@ -15,7 +15,7 @@ directly. Otherwise, only report findings; don't edit anything.
    point instead of grepping every file for `[[wiki-links]]` by hand.
 
 2. **Read the flagged notes in full.** For every entry in `orphans`, every `brokenLinks` hit, and any
-   note with missing `title`/`date`/`tags`, open the actual file — the index tells you *what* to look
+   note with missing `title`/`date`/`tags`, open the actual file — the index tells you _what_ to look
    at, not whether it actually needs fixing (e.g. a genuinely new, not-yet-connected note is a real
    orphan; judge each one).
 

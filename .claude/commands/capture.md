@@ -1,7 +1,7 @@
 ---
 description: Capture something you learned into the vault
 argument-hint: <what you learned>
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash(git add:*), Bash(git commit:*), Bash(git status:*), Bash(git diff:*)
+allowed-tools: Read, Write, Edit, Grep, Glob
 ---
 
 You are filing new knowledge into this Compound vault. The user just said:
@@ -17,8 +17,9 @@ Follow this process:
    - `content/notes/` — atomic, linkable notes; a single idea per note, the connective tissue of the vault
    - `content/daily/` — raw capture log, optionally triaged into permanent notes later
    - `content/archive/` — inactive projects/areas
-   The frontmatter schema is at `content/templates/note-template.md`. Every note uses it:
-   `title`, `date`, `tags`, `source`, `links`, `area`.
+
+   The frontmatter schema is at `content/templates/note-template.md`. Every note uses it: `title`,
+   `date`, `tags`, `source`, `links`, `area`.
 
 2. **Search before writing.** Use Grep/Glob over `content/` to find existing notes that might already
    cover this, or that are closely related (matching tags, topic, or source). Do not skip this step —

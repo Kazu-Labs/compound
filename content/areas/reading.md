@@ -2,9 +2,9 @@
 title: Reading
 date: 2026-08-31
 tags: [area]
-source: 
+source:
 links: []
-area: 
+area:
 ---
 
 Ongoing area covering books, articles, and long-form reading. No end date — notes captured while

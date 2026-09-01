@@ -19,7 +19,9 @@ you doing the organizational work by hand.
 
 ## Quick start
 
-**Requirements:** [Claude Code](https://claude.com/product/claude-code) and Node 22+.
+**Requirements:** [Claude Code](https://claude.com/product/claude-code) and Node 22+. If you use
+[nvm](https://github.com/nvm-sh/nvm) or [fnm](https://github.com/Schniz/fnm), running `nvm use` (or
+`fnm use`) inside the repo picks up the right version automatically from `.node-version`.
 
 1. Click **Use this template → Create a new repository** at the top of this page (or the button on
    [github.com/Kazu-Labs/compound](https://github.com/Kazu-Labs/compound)). Unlike a fork, this gives
@@ -99,7 +101,7 @@ session in the repo and run any of them directly:
 - **`/triage [date]`** — goes through `content/daily/` capture logs entry by entry and promotes
   anything worth keeping into a proper, linked note elsewhere. Run it on one date or, with no
   argument, across every untriaged daily note.
-- **`/converge [topic]`** — looks for notes drawn from *different* sources that independently arrive
+- **`/converge [topic]`** — looks for notes drawn from _different_ sources that independently arrive
   at the same underlying idea, and offers to write a synthesis note linking them if you want one.
 
 `CLAUDE.md` at the repo root carries the same rules for Claude any time it's working in this repo, not
@@ -137,7 +139,7 @@ gets an auto-generated dashboard page listing everything tagged with it, for fre
 
 ## Making this your vault
 
-This repo is a working template, not a finished vault — the example notes about *The Art of War* exist
+This repo is a working template, not a finished vault — the example notes about _The Art of War_ exist
 to demonstrate the taxonomy and give the graph view something to render. To start your own vault:
 
 1. Use **Use this template** (see [Quick start](#quick-start)) rather than forking — it gives you a
@@ -172,7 +174,7 @@ low-effort, though; without them you're back to filing everything by hand.
 
 Not built yet:
 
-- A "convergence" *report* that runs on its own (today `/converge` is on-demand, not scheduled/automatic)
+- A "convergence" _report_ that runs on its own (today `/converge` is on-demand, not scheduled/automatic)
 - A CLI wrapper around `/ask` for retrieval outside of a Claude Code session
 - Spaced-repetition review queue (low priority — the PRD calls this a maybe-later, not a core goal)
 

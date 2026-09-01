@@ -4,7 +4,7 @@ argument-hint: "[a topic to focus on — defaults to scanning the whole vault]"
 allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node scripts/build-index.mjs)
 ---
 
-Look for convergence in this Compound vault: places where notes drawn from *different* `source`
+Look for convergence in this Compound vault: places where notes drawn from _different_ `source`
 values independently arrive at the same underlying idea. This is one of the more valuable things an
 AI-organized vault can surface, since a human re-reading their own notes rarely notices that a
 principle from one book showed up again, in different words, in an unrelated article three months
@@ -18,7 +18,7 @@ vault.
    comparing every note to every other note.
 
 2. **Read candidates in full**, grouped by shared tag/area/topic. Within each group, compare notes
-   that have *different* `source` values (same-source notes converging isn't interesting — that's
+   that have _different_ `source` values (same-source notes converging isn't interesting — that's
    just one source being internally consistent). Judge convergence by the actual idea, not surface
    wording: two notes making the same underlying claim in different language still count; two notes
    that merely share a topic but make different or unrelated points don't.

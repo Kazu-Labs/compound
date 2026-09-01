@@ -7,7 +7,7 @@ links: [deception-in-conflict, asymmetric-positioning]
 area: reading
 ---
 
-Reference note for Sunzi's *The Art of War*. Atomic notes distilled from this text live in
+Reference note for Sunzi's _The Art of War_. Atomic notes distilled from this text live in
 [[notes]] and link back here via the `source` field.
 
 ## Notes drawn from this source
