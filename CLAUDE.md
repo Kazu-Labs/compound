@@ -22,10 +22,26 @@ also the Quartz site root — don't put non-vault files there.
 - `/vault-review [apply]` — find orphan notes, broken links, and missing connections; `apply` also
   fixes what it safely can.
 - `/triage [date]` — promote entries from `content/daily/` into permanent, linked notes.
+- `/converge [topic]` — find notes from different sources converging on the same idea; offers to write
+  a synthesis note if the user wants one.
 
 Full step-by-step instructions for each live in `.claude/commands/`. If you're asked to file or
 retrieve knowledge outside of running one of these commands directly, follow the same process anyway
 — these rules apply everywhere in this repo, not just when the slash command is invoked verbatim.
+
+## Tooling (`scripts/`)
+
+- `node scripts/build-index.mjs` (or `npm run index`) walks `content/`, parses frontmatter and
+  `[[wiki-links]]`, and writes `.compound/index.json` — per-note resolved `links`, `backlinks`,
+  `brokenLinks`, plus vault-wide `tags` and `areas` maps and an `orphans` list. It's gitignored and
+  cheap to regenerate, so run it fresh rather than trusting a stale copy. Prefer reading it over
+  re-deriving the link graph by hand with Grep — it's already done the cross-referencing.
+- `node scripts/semantic-search.mjs "<query>"` (or `npm run search -- "<query>"`) — optional
+  concept-level search using local embeddings. Only works if `@huggingface/transformers` is installed
+  (it's not a default dependency, to keep `npm i` light); if it's missing, the script prints a
+  `{"available": false, ...}` message and exits cleanly rather than erroring, so it's always safe to
+  try. When available, treat its results as candidates to verify by reading the actual note, not as a
+  final answer on their own.
 
 ## Frontmatter contract
 
@@ -37,7 +53,7 @@ title:
 date: # YYYY-MM-DD, the day the note was captured/last meaningfully updated
 tags: [] # lowercase, kebab-case for multi-word tags (e.g. military-history)
 source: # book / article / conversation / url this came from, if any — blank otherwise
-links: [] # other note titles this relates to, exactly matching their `title` field
+links: [] # other notes this relates to, as their filename slug (see Naming below), not their title
 area: # the title of a note under content/areas/, if this belongs to one — blank otherwise
 ---
 ```

@@ -83,7 +83,7 @@ vault](#making-this-your-vault) below.
 
 ## Commands
 
-This repo ships four Claude Code custom slash commands (`.claude/commands/`) — open a Claude Code
+This repo ships five Claude Code custom slash commands (`.claude/commands/`) — open a Claude Code
 session in the repo and run any of them directly:
 
 - **`/capture <what you learned>`** — Claude searches the vault, decides whether this is a new note or
@@ -99,11 +99,28 @@ session in the repo and run any of them directly:
 - **`/triage [date]`** — goes through `content/daily/` capture logs entry by entry and promotes
   anything worth keeping into a proper, linked note elsewhere. Run it on one date or, with no
   argument, across every untriaged daily note.
+- **`/converge [topic]`** — looks for notes drawn from *different* sources that independently arrive
+  at the same underlying idea, and offers to write a synthesis note linking them if you want one.
 
 `CLAUDE.md` at the repo root carries the same rules for Claude any time it's working in this repo, not
 just when a slash command is invoked verbatim — naming conventions, the frontmatter contract, when to
 ask versus just act, and so on. Read it if you want to see exactly what Claude is following, or want
 to change how it behaves.
+
+## Scripts
+
+Two small, dependency-light scripts back the commands above (`scripts/`):
+
+- **`npm run index`** — walks `content/`, parses frontmatter and `[[wiki-links]]`, and writes
+  `.compound/index.json`: every note's resolved links, backlinks, and broken links, plus vault-wide
+  tag and area maps and an orphan list. `/vault-review` and `/ask` read this instead of re-deriving
+  the link graph from scratch every time. It's gitignored and regenerates in milliseconds, so there's
+  nothing to keep in sync by hand.
+- **`npm run search -- "<question>"`** — optional concept-level (semantic) search using local
+  embeddings, for finding notes that use different words for the same idea than your query does.
+  Not a default dependency — run `npm install @huggingface/transformers` once to enable it (downloads
+  a small model, ~90MB, on first use; nothing leaves your machine, no API key). Without it, this falls
+  back cleanly and `/ask` just relies on keyword/tag search, which is enough for most vault sizes.
 
 ## Browsing (Quartz)
 
@@ -115,7 +132,8 @@ npm i
 npx quartz build --serve
 ```
 
-Then open the local URL it prints. The graph view is in the corner of every note page.
+Then open the local URL it prints. The graph view is in the corner of every note page, and every tag
+gets an auto-generated dashboard page listing everything tagged with it, for free.
 
 ## Making this your vault
 
@@ -140,23 +158,23 @@ reasonably clear, and only asks when it's genuinely ambiguous (see `CLAUDE.md` �
 If you want more confirmation than that, say so in the session and it'll adjust for that conversation;
 to change the default, edit `.claude/commands/capture.md`.
 
-**Is retrieval semantic, or just keyword/tag search?** Keyword, tag, and link-graph search for now —
-Claude reads full notes, not just grep snippets, so it catches a lot that pure keyword matching would
-miss, but there's no embedding-based semantic search yet. See [Roadmap](#roadmap--ideas).
+**Is retrieval semantic, or just keyword/tag search?** Both. `/ask` uses `.compound/index.json`
+(tags, areas, and the link graph) plus grep by default, and Claude reads full notes rather than grep
+snippets, so it catches a lot pure keyword matching would miss. On top of that, `npm run search` gives
+genuine embedding-based semantic search — see [Scripts](#scripts) — it's just opt-in rather than a
+default dependency.
 
 **Can I use this without Claude Code?** The vault itself is just markdown + YAML, so yes — any editor,
-any tool. The `/capture`, `/ask`, `/vault-review`, and `/triage` commands are what make it low-effort,
-though; without them you're back to filing everything by hand.
+any tool. The `/capture`, `/ask`, `/vault-review`, `/triage`, and `/converge` commands are what make it
+low-effort, though; without them you're back to filing everything by hand.
 
 ## Roadmap / ideas
 
-Not built yet, in rough priority order:
+Not built yet:
 
-- Semantic search over the vault via local embeddings, for retrieval beyond keyword/tag match
-- An `index.json` built by walking frontmatter + wiki-links, for fast tag→notes / area→notes lookups
-- A "convergence" pass that flags when notes from different sources converge on the same idea
-- Auto-generated tag dashboards
-- Spaced-repetition review queue
+- A "convergence" *report* that runs on its own (today `/converge` is on-demand, not scheduled/automatic)
+- A CLI wrapper around `/ask` for retrieval outside of a Claude Code session
+- Spaced-repetition review queue (low priority — the PRD calls this a maybe-later, not a core goal)
 
 ## Credits
 

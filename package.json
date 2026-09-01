@@ -11,6 +11,8 @@
   },
   "scripts": {
     "quartz": "./quartz/bootstrap-cli.mjs",
+    "index": "node scripts/build-index.mjs",
+    "search": "node scripts/semantic-search.mjs",
     "check": "tsc --noEmit && npx prettier . --check",
     "format": "npx prettier . --write",
     "test": "tsx --test",
@@ -132,7 +134,9 @@
     "@parcel/watcher": true,
     "fsevents@2.3.3": true,
     "sharp@0.34.5": true,
-    "esbuild@0.27.7": true,
-    "esbuild@0.28.1": true
+    "esbuild@0.28.1": true,
+    "esbuild@0.27.2": true,
+    "onnxruntime-node@1.24.3": true,
+    "protobufjs@7.6.6": true
   }
 }

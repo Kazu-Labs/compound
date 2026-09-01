@@ -24,6 +24,12 @@ classifies it, writes or updates the right note, and proposes links to related e
 Run `/ask` with a question. Claude searches the vault and returns a synthesized answer with citations
 back to the source notes.
 
+## Maintenance
+
+Run `/vault-review` for a health check (orphan notes, broken links, missing connections), `/triage` to
+promote raw entries out of [[daily]] into permanent notes, and `/converge` to find ideas that show up
+independently across different sources.
+
 ## Browsing
 
 ```

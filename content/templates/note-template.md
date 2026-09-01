@@ -13,7 +13,8 @@ Frontmatter reference:
   date   - ISO date the note was captured (YYYY-MM-DD)
   tags   - freeform topic tags, lowercase, used for the tag index
   source - where this came from (book, article, conversation, url) if applicable
-  links  - other note titles this note relates to, mirrored as [[wiki-links]] in the body
+  links  - other notes this relates to, by filename slug (e.g. deception-in-conflict,
+           not "Deception in Conflict"), mirrored as [[wiki-links]] in the body
   area   - which /areas note this falls under, if any (leave blank if not applicable)
 
 Daily notes (content/daily/YYYY-MM-DD.md) additionally get a `triaged: true`
