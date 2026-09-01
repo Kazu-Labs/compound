@@ -1,23 +1,86 @@
-# Compound vault
+# Compound vault — instructions for Claude
 
-This repo is a personal knowledge base. All vault content lives under `content/`, organized with
-PARA + atomic notes:
+This repo is a personal knowledge base ("vault"). All vault content lives under `content/`, which is
+also the Quartz site root — don't put non-vault files there.
+
+## Structure
 
 - `content/projects/` — active initiatives with a defined outcome
 - `content/areas/` — ongoing responsibilities, no end date
-- `content/resources/` — reference material, loosely grouped by topic
-- `content/notes/` — atomic, linkable notes, one idea per note
-- `content/daily/` — raw capture log, triaged into permanent notes later
+- `content/resources/` — reference material, loosely grouped by topic (a book, a tool, a domain)
+- `content/notes/` — atomic, linkable notes: one idea per note, the connective tissue of the vault
+- `content/daily/` — raw, unsorted capture log, named `YYYY-MM-DD.md`
 - `content/archive/` — inactive projects/areas
-- `content/templates/note-template.md` — the frontmatter schema every note follows
+- `content/templates/note-template.md` — the frontmatter schema every note follows (excluded from the
+  built site)
 
-Two custom commands drive most work here: `/capture` (file new knowledge, link it up) and `/ask`
-(search + synthesize + cite). See `.claude/commands/` for their full instructions and `README.md` for
-the taxonomy in more depth.
+## Commands
 
-When asked to add or file knowledge outside of `/capture`, follow the same process it describes:
-search existing notes first, prefer updating over duplicating, use `[[wiki-links]]` for connections,
-and keep the frontmatter schema intact.
+- `/capture <what you learned>` — file new knowledge: search first, decide new-vs-update, write it,
+  link it up.
+- `/ask <question>` — search the vault, read matches in full, synthesize an answer with citations.
+- `/vault-review [apply]` — find orphan notes, broken links, and missing connections; `apply` also
+  fixes what it safely can.
+- `/triage [date]` — promote entries from `content/daily/` into permanent, linked notes.
 
-`content/` is also the Quartz site root (`npx quartz build --serve` to browse it), so avoid putting
-non-vault files there.
+Full step-by-step instructions for each live in `.claude/commands/`. If you're asked to file or
+retrieve knowledge outside of running one of these commands directly, follow the same process anyway
+— these rules apply everywhere in this repo, not just when the slash command is invoked verbatim.
+
+## Frontmatter contract
+
+Every note uses this schema (see `content/templates/note-template.md`):
+
+```yaml
+---
+title:
+date: # YYYY-MM-DD, the day the note was captured/last meaningfully updated
+tags: [] # lowercase, kebab-case for multi-word tags (e.g. military-history)
+source: # book / article / conversation / url this came from, if any — blank otherwise
+links: [] # other note titles this relates to, exactly matching their `title` field
+area: # the title of a note under content/areas/, if this belongs to one — blank otherwise
+---
+```
+
+Never leave `title` or `date` blank. Don't invent an `area` that doesn't have a corresponding note
+under `content/areas/` — if the same area keeps coming up, create it there first.
+
+## Naming
+
+- Filenames are kebab-case and match the note's `title` (e.g. title "Deception in Conflict" →
+  `deception-in-conflict.md`). Quartz resolves `[[wiki-links]]` by filename regardless of which
+  subfolder a note lives in, so this has to stay consistent for links to resolve.
+- Daily notes are named `YYYY-MM-DD.md`.
+
+## Linking
+
+- Use `[[note-title]]` both in the `links` frontmatter field and inline in the body where it reads
+  naturally — don't just dump links in frontmatter with no inline mention, and don't link inline
+  without also adding it to `links`.
+- Links are bidirectional in spirit: if note A gains a link to note B, consider whether B should link
+  back to A too. `/vault-review` exists specifically to catch the cases where this was missed.
+- An unlinked note is a failure mode for this vault, not a neutral outcome — the value here is
+  compounding connections, not a pile of isolated files. Always search for related existing notes
+  before writing a new one (Grep/Glob over `content/`), and don't skip it because it feels like
+  overhead.
+
+## Writing style for notes
+
+- Atomic notes (`content/notes/`) hold one idea each. If you're capturing something that's really two
+  separate ideas, write two notes and link them, don't merge them into one.
+- Write in plain prose, not bullet-point fragments, unless the source material itself is a list.
+- Don't pad. A note that fully captures the idea in three sentences shouldn't be stretched to ten.
+
+## Judgment calls: ask vs. just act
+
+- **Just act** (file it, report what you did) when classification and placement are reasonably clear
+  — most captures fall here.
+- **Ask first** when it's genuinely ambiguous: it plausibly fits two different folders, or it's unclear
+  whether it should extend an existing note versus become a new one, or a `/vault-review apply` fix
+  isn't safe to make automatically (e.g. a broken link with more than one plausible target, or
+  anything that looks like a merge/delete decision).
+
+## Git
+
+Don't commit or push changes to this repo unless the user explicitly asks. Capturing, triaging, and
+reviewing the vault are working-tree operations; committing is a separate, deliberate step.

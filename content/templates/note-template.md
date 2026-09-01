@@ -16,6 +16,9 @@ Frontmatter reference:
   links  - other note titles this note relates to, mirrored as [[wiki-links]] in the body
   area   - which /areas note this falls under, if any (leave blank if not applicable)
 
+Daily notes (content/daily/YYYY-MM-DD.md) additionally get a `triaged: true`
+field once /triage has processed them, so later runs skip them.
+
 This file lives in /templates, which is excluded from the built site
 (see ignorePatterns in quartz.config.yaml). It exists purely as a
 reference for Claude and for you when creating notes by hand.
