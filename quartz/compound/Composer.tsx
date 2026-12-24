@@ -51,7 +51,7 @@ export function Composer({ local, initial }: { local: boolean; initial: string |
       setSaved(response.ok)
       setMessage(response.ok ? "Saved to content/" + text + ". Refreshing the vault…" : text)
     } catch {
-      setMessage("Could not reach the vault. Check that npm run dev is running.")
+      setMessage("Could not reach the vault. Copy your draft before restarting Compound.")
     } finally {
       setBusy(false)
     }

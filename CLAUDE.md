@@ -14,6 +14,10 @@ also the Quartz site root — don't put non-vault files there.
 - `content/templates/note-template.md` — the frontmatter schema every note follows (excluded from the
   built site)
 
+Skip `content/private/` when searching, linking, filing or reviewing notes unless the user
+explicitly asks to include it. Never copy private content into the published site without
+their permission.
+
 ## Commands
 
 - `/capture <what you learned>` — file new knowledge: search first, decide new-vs-update, write it,
@@ -54,7 +58,7 @@ date: # YYYY-MM-DD, the day the note was captured/last meaningfully updated
 tags: [] # lowercase, kebab-case for multi-word tags (e.g. military-history)
 source: # book / article / conversation / url this came from, if any — blank otherwise
 links: [] # other notes this relates to, as their filename slug (see Naming below), not their title
-area: # the title of a note under content/areas/, if this belongs to one — blank otherwise
+area: # the filename slug of a note under content/areas/, if this belongs to one — blank otherwise
 ---
 ```
 
@@ -70,7 +74,7 @@ under `content/areas/` — if the same area keeps coming up, create it there fir
 
 ## Linking
 
-- Use `[[note-title]]` both in the `links` frontmatter field and inline in the body where it reads
+- Use bare slugs in frontmatter (`links: [note-title]`) and `[[note-title]]` in the body where it reads
   naturally — don't just dump links in frontmatter with no inline mention, and don't link inline
   without also adding it to `links`.
 - Links are bidirectional in spirit: if note A gains a link to note B, consider whether B should link
