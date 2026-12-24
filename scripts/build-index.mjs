@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Walks content/, parses frontmatter + wiki-links, and writes .compound/index.json —
-// a fast lookup Claude (and /vault-review, /ask, /converge) can read before deciding
+// a fast lookup assistants and other tools can read before deciding
 // which actual note files are worth opening in full.
 import { collections, wikiLinks } from "./note.mjs"
 import fs from "fs"

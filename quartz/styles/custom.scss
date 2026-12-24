@@ -45,7 +45,7 @@ html {
 body.collapsed {
   --rail: 0px;
 }
-body.collapsed aside {
+body.collapsed #workspace aside {
   display: none;
 }
 #workspace,
@@ -519,7 +519,7 @@ body.collapsed aside {
     margin: 14px 0;
     min-width: 0;
   }
-  label input,
+  label input:not([type="checkbox"]),
   select,
   textarea {
     background: var(--field);
@@ -633,6 +633,7 @@ body.collapsed aside {
       gap: 0;
     }
     .actions .primary {
+      white-space: nowrap;
       font-size: 13px;
       padding: 0 10px;
       height: 35px;
@@ -752,5 +753,92 @@ body.collapsed aside {
   }
   #workspace * {
     transition: none;
+  }
+}
+
+#workspace .assistant {
+  h2 {
+    margin-bottom: 8px;
+  }
+  p,
+  .prompt-actions > span,
+  small {
+    color: var(--darkgray);
+    font-size: 13px;
+  }
+  .starters,
+  .prompt-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .starters {
+    margin: -6px 0 20px;
+    flex-wrap: wrap;
+    button {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 16px;
+      background: var(--paper);
+    }
+    button:hover,
+    button[aria-pressed="true"] {
+      color: var(--secondary);
+      background: var(--active);
+    }
+  }
+  .sources {
+    overflow: auto;
+    max-height: min(23vh, 180px);
+    margin-top: -6px;
+    label {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      margin: 0;
+      border-radius: 8px;
+      font-weight: 450;
+    }
+    label:hover {
+      background: var(--paper);
+    }
+    input {
+      flex-shrink: 0;
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      transform: none;
+    }
+    span,
+    small {
+      overflow-wrap: anywhere;
+    }
+    small {
+      margin-left: auto;
+      font-size: 12px;
+    }
+  }
+  .prompt-actions {
+    border-top: 1px solid var(--lightgray);
+    padding-top: 16px;
+    margin-top: 16px;
+    > :first-child {
+      margin-right: auto;
+      gap: 4px;
+    }
+    .primary {
+      flex-shrink: 0;
+      padding: 0 12px;
+    }
+    button:disabled {
+      cursor: default;
+    }
+  }
+}
+@media (max-width: 380px) {
+  #workspace .reader-ai {
+    display: none;
   }
 }

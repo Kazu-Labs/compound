@@ -70,7 +70,7 @@ content/projects/compound-vault-mvp.md
 content/resources/the-art-of-war.md
 ```
 
-**Update a ZIP copy.** Extract the [new ZIP](https://github.com/Kazu-Labs/compound/archive/refs/heads/main.zip)
+**Update a ZIP copy.** Extract the [new ZIP](https://github.com/Kazu-Labs/compound/releases/latest/download/Compound.zip)
 into a separate folder. Move its sample `content/` folder aside and copy your backed-up `content/`
 into its place. Reapply settings such as `pageTitle` in [quartz.config.yaml](../quartz.config.yaml).
 Start the new copy and check a few notes and links before retiring the old folder.
@@ -85,19 +85,61 @@ Start the new copy and check a few notes and links before retiring the old folde
   publishing. Keep development servers off the public internet.
 - Files are plain text. Editors, backup tools and AI assistants with access can read them.
 
-## Claude Code and semantic search
+## Use your preferred AI
 
-Open Claude Code in the repository root. Some commands use `node` on your shell path, so install
-Node.js separately if the launcher is your only runtime. See [CLAUDE.md](../CLAUDE.md) and
-[the command definitions](../.claude/commands).
+Compound works without an AI account. Choose a workflow based on what your assistant can read.
 
-| Command             | Purpose                                                            |
-| ------------------- | ------------------------------------------------------------------ |
-| `/capture <idea>`   | Find related notes and create or update a file                     |
-| `/ask <question>`   | Answer using the vault and cite sources                            |
-| `/vault-review`     | Report broken links and orphan notes. Add `apply` to request fixes |
-| `/triage [date]`    | Promote useful daily entries into linked notes                     |
-| `/converge [topic]` | Find ideas shared by independent sources                           |
+### Chat apps and local models
+
+1. Choose **Use with AI** in the sidebar. On a phone, open the menu first. When you start from a
+   note, it is already selected. On larger screens you can also use the sparkles button on the note.
+2. Search by text or `#tag` and select notes. Changing the filter preserves your selections.
+   Try `#strategy` with the examples and select both notes.
+3. Choose **Summarize**, **Connect** or **Draft a note**, or replace the request with a question.
+   For example, “How might these ideas change when I schedule a meeting?”
+4. Choose **Review prompt**. Check the full text and use **Back** to adjust your selection.
+   Select **Copy prompt** and paste into ChatGPT, Gemini, Claude, Copilot, a local chat app or
+   another text assistant. The download button saves the same prompt as a plain text file.
+5. Check the citations against your notes. For a draft, review the suggested links, then use
+   **New note** to save the title, tags and body. Pasting into chat gives it no access to edit files.
+
+The prompt contains your request, brief instructions and the titles, references and searchable
+text of selected notes. Formatting can differ from the original Markdown. Links inside notes
+may name other notes, but Compound doesn't follow them to add more files. For long prompts,
+select fewer notes to fit the model's input limit.
+
+Prompts are assembled in the browser. Clipboard history and downloaded files can retain copies.
+Once you share a prompt, your chat provider's privacy settings apply.
+
+### Assistants that can open the folder
+
+Open the folder containing [AGENTS.md](../AGENTS.md). Codex and other tools that support this
+file can read the shared workflows directly. [Claude Code](../CLAUDE.md) and
+[Gemini CLI](../GEMINI.md) import it. [GitHub Copilot](../.github/copilot-instructions.md)
+points to it. If your assistant doesn't load project instructions, explicitly ask it to read
+`AGENTS.md` or attach the guide alongside the files you choose.
+
+Start with “Read AGENTS.md” and any of the requests below. Claude Code also offers the
+[optional slash commands](../.claude/commands). Other tools can use plain language.
+
+| Ask in plain language                                                       | Claude Code shortcut                         |
+| --------------------------------------------------------------------------- | -------------------------------------------- |
+| What do my notes say about strategy? Cite the files.                        | `/ask What do my notes say about strategy?`  |
+| Capture this idea and link related notes. Review one quote after each book. | `/capture Review one quote after each book.` |
+| Review broken links, orphans and duplicates without editing anything.       | `/vault-review`                              |
+| Triage the log for 2026-08-31 and keep the original entries.                | `/triage 2026-08-31`                         |
+| Find ideas that independent sources share about reading.                    | `/converge reading`                          |
+
+File access can expose the whole folder. Instructions to skip `content/private/` are a convention,
+not access controls. Keep sensitive files outside the assistant's reach, check how your tool
+handles data, and back up notes before allowing changes. Ask for a proposed edit first if unsure.
+Capture and triage may write files. Vault review only applies fixes when asked to do so.
+
+If Node.js is available on your shell path and dependencies are installed, assistants can run
+`npm run index` to refresh the local link graph. If you use only the launcher, an assistant
+can still read the Markdown directly. The launcher's private Node.js stays in its own folder.
+
+### Local semantic search
 
 Browser search works without AI. For optional local semantic search, use the manual installation,
 run `npm install --no-save @huggingface/transformers`, then `npm run search -- "your question"`.
