@@ -225,8 +225,17 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
     }
 
     const staticResources = getStaticResourcesFromPlugins(ctx)
+    // Snapshot outgoing links before edited or deleted entries leave the map.
+    const previousLinks = new Map<string, string[]>()
+    const previousPages = new Set(ctx.virtualPages.map(([, file]) => file.data.slug))
     const pathsToParse: FilePath[] = []
     for (const [fp, type] of Object.entries(changesSinceLastBuild)) {
+      const previous = contentMap.get(fp as FilePath)
+      if (previous?.type === "markdown") {
+        previousPages.add(previous.content[1].data.slug)
+        const links = previous.content[1].data.links
+        if (Array.isArray(links)) previousLinks.set(fp, links)
+      }
       if (type === "delete" || path.extname(fp) !== ".md") continue
       const fullPath = joinSegments(argv.directory, toPosixPath(fp)) as FilePath
       pathsToParse.push(fullPath)
@@ -266,18 +275,11 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
     const changeEvents: ChangeEvent[] = Object.entries(changesSinceLastBuild).map(([fp, type]) => {
       const path = fp as FilePath
       const processedContent = contentMap.get(path)
-      if (processedContent?.type === "markdown") {
-        const [_tree, file] = processedContent.content
-        return {
-          type,
-          path,
-          file,
-        }
-      }
-
       return {
         type,
         path,
+        file: processedContent?.type === "markdown" ? processedContent.content[1] : undefined,
+        previousLinks: previousLinks.get(fp),
       }
     })
 
@@ -321,6 +323,16 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
     // Phase 2: Run all other emitters with content extended by virtual pages
     const contentWithVirtual =
       ctx.virtualPages.length > 0 ? [...processedFiles, ...ctx.virtualPages] : processedFiles
+    // Remove stale HTML when a note is moved, deleted or made a draft, or
+    // when the last reference to a generated folder/tag page disappears.
+    for (const [, file] of contentWithVirtual) previousPages.delete(file.data.slug)
+    const output = path.resolve(argv.output)
+    for (const slug of previousPages) {
+      if (!slug) continue
+      const page = path.resolve(output, slug + ".html")
+      if (page.startsWith(output + path.sep)) await rm(page, { force: true })
+    }
+
     for (const emitter of cfg.plugins.emitters) {
       if (emitter.name === "PageTypeDispatcher") continue
       // Try to use partialEmit if available, otherwise assume the output is static
@@ -353,6 +365,7 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
       `Emitted ${emittedFiles} files to \`${argv.output}\` in ${perf.timeSince("rebuild")}`,
     )
     console.log(styleText("green", `Done rebuilding in ${perf.timeSince()}`))
+    buildData.changesSinceLastBuild = {}
     changes.splice(0, numChangesInBuild)
     clientRefresh()
   } finally {

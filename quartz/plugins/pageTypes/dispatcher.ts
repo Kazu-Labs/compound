@@ -1,4 +1,9 @@
-import { QuartzEmitterPlugin, QuartzPageTypePluginInstance, TreeTransform } from "../types"
+import {
+  ChangeEvent,
+  QuartzEmitterPlugin,
+  QuartzPageTypePluginInstance,
+  TreeTransform,
+} from "../types"
 import { QuartzComponent, QuartzComponentProps } from "../../components/types"
 import { pageResources, renderPage } from "../../components/renderPage"
 import { FullPageLayout } from "../../cfg"
@@ -10,6 +15,21 @@ import { StaticResources } from "../../util/resources"
 import { render } from "preact-render-to-string"
 import { fromHtml } from "hast-util-from-html"
 import { Root as HtmlRoot } from "hast"
+
+// Backlinks are rendered on their destination pages, including former targets
+// that must lose a backlink when its source changes or disappears.
+export function affectedSlugs(changes: ChangeEvent[]): Set<string> {
+  const slugs = new Set<string>()
+  for (const { type, file, previousLinks } of changes) {
+    for (const target of previousLinks ?? []) slugs.add(target)
+    if (type === "delete" || !file) continue
+    if (file.data.slug) slugs.add(file.data.slug)
+    if (Array.isArray(file.data.links)) {
+      for (const target of file.data.links) slugs.add(target)
+    }
+  }
+  return slugs
+}
 
 function getPageTypes(ctx: BuildCtx): QuartzPageTypePluginInstance[] {
   return (ctx.cfg.plugins.pageTypes ?? []) as unknown as QuartzPageTypePluginInstance[]
@@ -259,13 +279,7 @@ export const PageTypeDispatcher: QuartzEmitterPlugin<Partial<DispatcherOptions>>
       // Rebuild trie on partial emit to reflect file changes
       ctx.trie = trieFromAllFiles(allFiles)
 
-      const changedSlugs = new Set<string>()
-      for (const changeEvent of changeEvents) {
-        if (!changeEvent.file) continue
-        if (changeEvent.type === "add" || changeEvent.type === "change") {
-          changedSlugs.add(changeEvent.file.data.slug!)
-        }
-      }
+      const changedSlugs = affectedSlugs(changeEvents)
 
       // Phase 1: Generate all virtual pages first so their data is available in allFiles
       const virtualEntries: Array<{

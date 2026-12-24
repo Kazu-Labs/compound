@@ -44,6 +44,7 @@ export type ChangeEvent = {
   type: "add" | "change" | "delete"
   path: FilePath
   file?: VFile
+  previousLinks?: string[]
 }
 
 export type QuartzEmitterPlugin<Options extends OptionType = undefined> = (
