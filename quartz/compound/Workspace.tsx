@@ -454,8 +454,8 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               Capture an idea <kbd>N</kbd>
             </h3>
             <p>
-              Choose New note and write one idea. Use Notes for ideas, Projects for goals, Areas for
-              ongoing work, Resources for references and Daily for a day’s log.
+              Choose <strong>New note</strong>, enter a title and write a sentence. Pick Notes if
+              you’re unsure where it belongs. Separate tags with commas.
             </p>
             <h3>
               Find it again <kbd>/</kbd>
@@ -470,8 +470,10 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               explore links. Press Esc to return.
             </p>
             <p>
-              Edit the Markdown files in <code>content/</code> with any editor. With Claude Code,
-              try <code>/capture</code> or <code>/ask</code> in the project folder.
+              {capture && local
+                ? "Save note creates a new Markdown file. Edit existing notes in your text editor."
+                : "Download Markdown saves a file to your device. Move it into the matching collection in your local copy."}{" "}
+              Back up the <code>content/</code> folder to keep your notes safe.
             </p>
           </>
         )}

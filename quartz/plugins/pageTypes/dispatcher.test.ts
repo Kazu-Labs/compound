@@ -1,6 +1,8 @@
 import test, { describe } from "node:test"
 import assert from "node:assert"
-import { collectComponents, resolveLayout } from "./dispatcher"
+import { FilePath, FullSlug, SimpleSlug } from "../../util/path"
+import { defaultProcessedContent } from "../vfile"
+import { affectedSlugs, collectComponents, resolveLayout } from "./dispatcher"
 import { QuartzPageTypePluginInstance } from "../types"
 import { QuartzComponent } from "../../components/types"
 
@@ -140,5 +142,29 @@ describe("collectComponents", () => {
 
     const result = collectComponents(pageTypes, sharedDefaults, byPageType)
     assert.ok(result.every((component) => component))
+  })
+})
+
+describe("live backlink updates", () => {
+  const path = "notes/meeting.md" as FilePath
+  const [, file] = defaultProcessedContent({ slug: "notes/meeting" as FullSlug })
+  file.data.links = ["notes/strategy" as SimpleSlug]
+  test("adding a note updates its target page", () => {
+    assert.deepStrictEqual(
+      affectedSlugs([{ type: "add", path, file }]),
+      new Set(["notes/meeting", "notes/strategy"]),
+    )
+  })
+  test("moving a link updates both the old and new targets", () => {
+    assert.deepStrictEqual(
+      affectedSlugs([{ type: "change", path, file, previousLinks: ["notes/old"] }]),
+      new Set(["notes/meeting", "notes/strategy", "notes/old"]),
+    )
+  })
+  test("deleting a note updates its targets without re-emitting the deleted page", () => {
+    assert.deepStrictEqual(
+      affectedSlugs([{ type: "delete", path, previousLinks: ["notes/strategy"] }]),
+      new Set(["notes/strategy"]),
+    )
   })
 })
