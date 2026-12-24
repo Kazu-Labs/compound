@@ -12,11 +12,12 @@ It runs in your browser on macOS, Windows and Linux without an account or API ke
 [Open Compound](#start-in-three-steps) · [Try a linked note](#try-a-linked-note) · [Use your preferred AI](#use-your-preferred-ai) · [Get help](#get-help)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dark.png">
-  <img alt="Compound home with search, recent notes and collections in the sidebar" src="docs/home.png">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/home.png">
+  <img alt="A Friday reminder links to Reading. Searching for #habit finds the reminder, and both notes appear together in Graph view." src="docs/compound-demo.gif">
 </picture>
 
-[Light mode](docs/home.png) · [Dark mode](docs/dark.png) · Use the sun or moon to switch themes.
+[Download the 22-second demo (MP4)](docs/compound-demo.mp4?raw=true) · [Light mode](docs/home.png) · [Dark mode](docs/dark.png)
 
 ## Start in three steps
 
