@@ -2,17 +2,17 @@
 // Walks content/, parses frontmatter + wiki-links, and writes .compound/index.json —
 // a fast lookup Claude (and /vault-review, /ask, /converge) can read before deciding
 // which actual note files are worth opening in full.
+import { collections, wikiLinks } from "./note.mjs"
 import fs from "fs"
 import path from "path"
 import YAML from "yaml"
-import { ROOT, CONTENT_DIR, walkContent, slugFor } from "./lib.mjs"
+import { ROOT, walkContent, slugFor } from "./lib.mjs"
 
 const OUT_DIR = path.join(ROOT, ".compound")
 const OUT_FILE = path.join(OUT_DIR, "index.json")
-const WIKILINK_RE = /\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/g
 // Quartz auto-generates a folder-index page for each of these; a [[link]] to one
 // of them is a real, resolvable link, not a broken one.
-const FOLDER_PAGES = new Set(["projects", "areas", "resources", "notes", "daily", "archive"])
+const FOLDER_PAGES = new Set(collections)
 // The vault homepage is expected to have no backlinks — it's an entry point, not
 // a note other notes reference — so it's excluded from orphan detection.
 const HOMEPAGE_SLUG = "index"
@@ -24,22 +24,16 @@ function parseFrontmatter(raw) {
   return { frontmatter, body: match[2] ?? "" }
 }
 
-function extractInlineLinks(body) {
-  const links = new Set()
-  for (const m of body.matchAll(WIKILINK_RE)) {
-    links.add(m[1].trim())
-  }
-  return [...links]
-}
-
 function buildIndex() {
   const files = walkContent()
-  const notes = {}
-  const slugToPath = {}
+  const notes = Object.create(null)
+  const slugToPath = Object.create(null)
 
   for (const file of files) {
     const rel = path.relative(ROOT, file)
     const slug = slugFor(file)
+    if (slugToPath[slug])
+      throw new Error("Ambiguous note filenames " + slugToPath[slug] + " and " + rel)
     slugToPath[slug] = rel
   }
 
@@ -47,8 +41,8 @@ function buildIndex() {
     const rel = path.relative(ROOT, file)
     const slug = slugFor(file)
     const raw = fs.readFileSync(file, "utf-8")
-    const { frontmatter, body } = parseFrontmatter(raw)
-    const inlineLinks = extractInlineLinks(body)
+    const { frontmatter, body } = parseFrontmatter(raw.replaceAll("\r\n", "\n"))
+    const inlineLinks = wikiLinks(body)
     const frontmatterLinks = Array.isArray(frontmatter.links) ? frontmatter.links : []
     const outgoingSlugs = [...new Set([...frontmatterLinks, ...inlineLinks])]
 
@@ -91,8 +85,8 @@ function buildIndex() {
     }
   }
 
-  const tags = {}
-  const areas = {}
+  const tags = Object.create(null)
+  const areas = Object.create(null)
   const orphans = []
   for (const [slug, note] of Object.entries(notes)) {
     for (const tag of note.tags) {

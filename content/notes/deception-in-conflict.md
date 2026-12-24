@@ -11,5 +11,5 @@ Sunzi treats deception as central to warfare: "all warfare is based on deception
 weak when strong, strong when weak, near when far, and far when near, forces an opponent to
 commit resources based on a false picture of the situation.
 
-Related: this is a specific tactic for achieving [[asymmetric-positioning]] — deception doesn't
+Related: this is a specific tactic for achieving [[asymmetric-positioning|Asymmetric Positioning]] — deception doesn't
 win the engagement by itself, it manipulates where the opponent's strength ends up pointed.

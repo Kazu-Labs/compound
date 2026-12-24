@@ -3,9 +3,12 @@ title: Reading
 date: 2026-08-31
 tags: [area]
 source:
-links: []
+links: [the-art-of-war]
 area:
 ---
 
-Ongoing area covering books, articles, and long-form reading. No end date — notes captured while
-reading get filed under [[notes]] or [[resources]] and tagged back to this area via `area: reading`.
+After each book, write down one idea worth testing and link it back to the source.
+
+## Reading list
+
+- [[the-art-of-war|The Art of War]] by Sunzi

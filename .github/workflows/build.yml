@@ -14,5 +14,6 @@ jobs:
         with:
           node-version-file: ".node-version"
       - run: npm ci
-      - run: node scripts/build-index.mjs
-      - run: npx quartz build
+      - run: npm test
+      - run: npm run check
+      - run: npm run build

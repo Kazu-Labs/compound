@@ -1,0 +1,58 @@
+import { mkdir, realpath, writeFile } from "node:fs/promises"
+import path from "node:path"
+import { prepareNote } from "./note.mjs"
+import { slugFor, walkContent } from "./lib.mjs"
+
+export async function createNote(directory, input) {
+  const { slug, markdown } = prepareNote(input)
+  const { collection } = input
+  // Wiki-links resolve by basename across all collections.
+  const root = await realpath(directory)
+  if (walkContent(root).some((file) => slugFor(file).toLowerCase() === slug)) {
+    return null
+  }
+  const folder = path.join(root, collection)
+  await mkdir(folder, { recursive: true })
+  if ((await realpath(folder)) !== folder) throw new Error("Invalid directory")
+  const filename = collection + "/" + slug + ".md"
+  await writeFile(path.join(root, filename), markdown, { flag: "wx" })
+  return filename
+}
+
+export async function captureRequest(req, res, { port, directory }) {
+  const reply = (status, message) => {
+    res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" })
+    res.end(message)
+  }
+  const { host, origin } = req.headers
+  if (
+    req.method !== "POST" ||
+    !["localhost", "127.0.0.1", "[::1]"].some((name) => host === name + ":" + port) ||
+    origin !== "http://" + host ||
+    req.headers["content-type"] !== "application/json" ||
+    !["::1", "127.0.0.1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
+  )
+    return reply(403, "Open Compound on localhost to save notes.")
+  try {
+    let data = ""
+    req.setEncoding("utf8")
+    for await (const chunk of req) {
+      data += chunk
+      if (data.length > 100000) return reply(413, "This note is too long. Save it in your editor.")
+    }
+    const file = await createNote(directory, JSON.parse(data))
+    if (!file)
+      return reply(
+        409,
+        "That file exists. Try a different title, or edit today’s daily file directly.",
+      )
+    reply(201, file)
+  } catch (error) {
+    reply(
+      400,
+      error.code
+        ? "Could not create a new file. Check the filename and folder."
+        : "Check the title and note. Use a unique, descriptive title.",
+    )
+  }
+}

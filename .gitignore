@@ -1,0 +1,10 @@
+node_modules/
+public/
+.compound/
+.quartz-cache/
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+!.env.example
+content/private/

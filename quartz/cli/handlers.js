@@ -1,3 +1,4 @@
+import { captureRequest } from "../../scripts/capture.mjs"
 import { promises } from "fs"
 import path from "path"
 import esbuild from "esbuild"
@@ -468,6 +469,7 @@ export async function handleBuild(argv) {
 
       // strip baseDir prefix
       req.url = req.url?.slice(argv.baseDir.length)
+      if (argv.capture && req.url === "/_compound/notes") return captureRequest(req, res, argv)
 
       const serve = async () => {
         const release = await buildMutex.acquire()

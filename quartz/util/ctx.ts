@@ -8,6 +8,7 @@ export interface Argv {
   verbose: boolean
   output: string
   serve: boolean
+  capture?: boolean
   watch: boolean
   port: number
   wsPort: number
