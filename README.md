@@ -4,16 +4,44 @@ A personal notebook that lives in a folder of Markdown files. Write an idea, con
 or project, and find it later by a phrase, tag, or link. Everything you need to browse and add notes
 runs locally. Claude Code is optional.
 
+[**Download Compound (ZIP)**](https://github.com/Kazu-Labs/compound/archive/refs/heads/main.zip) ·
+[Create a private copy on GitHub](https://github.com/Kazu-Labs/compound/generate)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/dark.png">
   <img src="docs/home.png" alt="Compound home with a search field, recent notes and a sidebar of collections and tags">
 </picture>
 
-## Start here
+## One-click setup
 
-Install [Node.js](https://nodejs.org/) 22 or newer with npm 10.9.2 or newer. The tested Node version
-is in `.node-version`. Download and unzip this repository, or use **Use this template** to make a
-private copy and clone it. Open a terminal inside the project folder.
+1. Download the ZIP above and **extract the entire folder** to a permanent location, such as Documents.
+   If you want Git history, choose **Use this template**, select **Private**, and clone your own repo instead.
+2. Open the extracted folder and run the launcher for your computer.
+
+   | Platform      | Launcher                                                                                        |
+   | ------------- | ----------------------------------------------------------------------------------------------- |
+   | Windows 10/11 | Double-click **Start Compound.cmd**                                                             |
+   | macOS         | Double-click **Start Compound.command**                                                         |
+   | Desktop Linux | Choose **Run as a Program** on **Start Compound.command**, or run `sh "Start Compound.command"` |
+
+3. Your browser opens when the notebook is ready. Keep the launcher window open while working.
+   Press **Ctrl+C** to stop. Use the same launcher next time.
+
+The first launch needs internet access and can take a few minutes. The launcher verifies a
+[Node.js](https://nodejs.org/) download against the pinned SHA-256 checksum, installs it in
+`.compound/`, and installs the locked packages in `node_modules/`. It runs the server on your
+computer’s loopback interface. No admin access, Git, or separate Node installation is required.
+The launchers support x64 and ARM64 on systems supported by Node 22 (glibc on Linux).
+Linux needs curl, tar and sha256sum. If your system blocks unsigned scripts, use the manual setup below.
+
+**Keep the folder.** Your notes live in `content/` inside it. Back up that directory before moving
+or replacing the app. For a clean reinstall, stop Compound and remove only `.compound/` and
+`node_modules/` before starting again.
+
+### Manual setup
+
+Install Node.js 22 or newer with npm 10.9.2 or newer. The tested Node version is in `.node-version`.
+Open a terminal in the project folder.
 
 ```sh
 npm ci

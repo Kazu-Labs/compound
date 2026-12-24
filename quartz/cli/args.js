@@ -82,6 +82,11 @@ export const BuildArgv = {
     default: "public",
     describe: "output folder for files",
   },
+  desktop: {
+    boolean: true,
+    default: false,
+    describe: "Run the local desktop launcher with Markdown watching only",
+  },
   capture: { boolean: true, default: false, describe: "Allow local creation of Markdown notes" },
   serve: {
     boolean: true,

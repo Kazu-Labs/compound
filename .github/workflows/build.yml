@@ -17,3 +17,22 @@ jobs:
       - run: npm test
       - run: npm run check
       - run: npm run build
+
+  installer:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      COMPOUND_SMOKE_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install and start Compound
+        if: runner.os != 'Windows'
+        run: ./Start\ Compound.command
+      - name: Install and start Compound on Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call "Start Compound.cmd"

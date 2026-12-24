@@ -446,7 +446,7 @@ export async function handleBuild(argv) {
 
   let clientRefresh = () => {}
   if (argv.serve) {
-    const connections = []
+    const connections = new Set()
     clientRefresh = () => connections.forEach((conn) => conn.send("rebuild"))
 
     if (argv.baseDir !== "" && !argv.baseDir.startsWith("/")) {
@@ -564,8 +564,9 @@ export async function handleBuild(argv) {
       }
       throw err
     })
-    server.listen(argv.port)
-    const wss = new WebSocketServer({ port: argv.wsPort })
+    const host = argv.desktop ? "127.0.0.1" : undefined
+    server.listen(argv.port, host)
+    const wss = new WebSocketServer({ port: argv.wsPort, host })
     wss.on("error", (err) => {
       if (err.code === "EADDRINUSE") {
         console.error(
@@ -575,11 +576,25 @@ export async function handleBuild(argv) {
       }
       throw err
     })
-    wss.on("connection", (ws) => connections.push(ws))
+    wss.on("connection", (ws) => {
+      connections.add(ws)
+      ws.once("close", () => connections.delete(ws))
+    })
+    await Promise.all(
+      [server, wss].map(
+        (listener) => new Promise((resolve) => listener.once("listening", resolve)),
+      ),
+    )
+    if (argv.desktop) {
+      // The Markdown watcher stays active. Only developers need to watch
+      // Quartz source files and keep a live esbuild context.
+      await ctx.dispose()
+      process.send?.({ ready: true })
+    }
     console.log(
       styleText(
         "cyan",
-        `Started a Quartz server listening at http://localhost:${argv.port}${argv.baseDir}`,
+        `Started a Quartz server listening at http://${host ?? "localhost"}:${argv.port}${argv.baseDir}`,
       ),
     )
   } else {
@@ -587,7 +602,7 @@ export async function handleBuild(argv) {
     ctx.dispose()
   }
 
-  if (argv.watch) {
+  if (argv.watch && !argv.desktop) {
     const paths = await globby([
       "**/*.ts",
       "quartz/cli/*.js",

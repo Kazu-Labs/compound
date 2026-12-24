@@ -10,8 +10,11 @@ configuration:
   baseUrl: localhost:8080
   ignorePatterns:
     - private
+    - private/**
     - templates
+    - templates/**
     - .obsidian
+    - .obsidian/**
   theme:
     fontOrigin: local
     cdnCaching: true
