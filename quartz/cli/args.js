@@ -116,7 +116,7 @@ export const BuildArgv = {
   remoteDevHost: {
     string: true,
     default: "",
-    describe: "A URL override for the websocket connection if you are not developing on localhost",
+    describe: "Enable network access for remote development and set the WebSocket hostname",
   },
   bundleInfo: {
     boolean: true,
