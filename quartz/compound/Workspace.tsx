@@ -1,3 +1,4 @@
+import { Assistant } from "./Assistant"
 import { Graph } from "./Graph"
 import { Landscape } from "./Landscape"
 import { render } from "preact"
@@ -21,6 +22,7 @@ import {
   Plus,
   Search,
   Star,
+  Sparkles,
   Sun,
   X,
   ChevronRight,
@@ -252,6 +254,16 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             <Network />
             Graph view
           </button>
+          <button
+            disabled={!!status}
+            onClick={() => {
+              setDrawer(false)
+              setDialog("ai")
+            }}
+          >
+            <Sparkles />
+            Use with AI
+          </button>
           <h2>Collections</h2>
           {collections.map((key) => {
             const Icon = Object.hasOwn(icons, key) ? icons[key] : FolderOpen
@@ -323,6 +335,16 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               onClick={focusSearch}
             >
               <Search />
+            </button>
+          )}
+          {current && (
+            <button
+              class="icon reader-ai"
+              title="Use this note with AI"
+              aria-label="Use this note with AI"
+              onClick={() => setDialog("ai")}
+            >
+              <Sparkles />
             </button>
           )}
           {current && star(current)}
@@ -447,6 +469,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         </button>
         {dialog === "graph" && <Graph notes={notes} current={current} url={url} />}
         {dialog === "new" && <Composer local={capture && local} initial={collection} />}
+        {dialog === "ai" && <Assistant notes={notes} current={current} />}
         {dialog === "help" && (
           <>
             <h2 id="dialog-title">Getting started</h2>
@@ -463,6 +486,11 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             <p>
               Search for words or a #tag, then press Enter to open the first result. Star notes to
               save them in this browser.
+            </p>
+            <h3>Use with AI</h3>
+            <p>
+              Choose <strong>Use with AI</strong> in the sidebar to prepare a prompt for any chat
+              app. Only selected notes are included. Review the text before sharing it.
             </p>
             <h3>Connect your notes</h3>
             <p>

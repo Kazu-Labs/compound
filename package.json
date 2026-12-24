@@ -1,6 +1,6 @@
 {
   "name": "compound",
-  "description": "An AI-organized personal knowledge base: plain markdown + Claude Code + Quartz",
+  "description": "A local Markdown notebook with linked notes, search and optional AI workflows",
   "private": true,
   "version": "0.1.0",
   "type": "module",

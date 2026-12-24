@@ -3,7 +3,7 @@
 A local Markdown notebook for ideas you want to find again. Connect a book to a project,
 search for a phrase you remember, or follow backlinks to see where an idea turned up before.
 
-[**Download Compound (ZIP)**](https://github.com/Kazu-Labs/compound/archive/refs/heads/main.zip) ·
+[**Download Compound (ZIP)**](https://github.com/Kazu-Labs/compound/releases/latest/download/Compound.zip) ·
 [Use the GitHub template](https://github.com/Kazu-Labs/compound/generate) ·
 [Setup and troubleshooting](docs/setup.md)
 
@@ -66,12 +66,21 @@ interests, **Resources** for sources, **Daily** for one log per day and **Archiv
 Publishing your repository or generated site can expose notes, including archived entries and
 searchable text. [Read the privacy notes](docs/setup.md#privacy) before sharing.
 
-## Optional tools
+## Use your preferred AI
 
-[Claude Code](https://claude.com/product/claude-code) can help organize your files. Review its
-data settings before giving it access. Open it in the project folder and try `/ask What have I
-written about strategy?` with the examples, or `/capture` followed by an idea. See the
-[command guide](docs/setup.md#claude-code-and-semantic-search) for review, triage and synthesis.
+**Chat apps** such as ChatGPT, Claude, Gemini or a local model with a chat interface work by
+copy and paste. Open **Use with AI** in the sidebar, select notes and type a question. Choose
+**Review prompt** and **Copy prompt**, then paste into your chat. Compound sends nothing to an AI
+service and needs no API key.
+
+**Assistants with file access** can work directly with your Markdown. Open the project folder in
+Codex, Cursor, Claude Code, Gemini CLI or a similar tool. Try this with the sample notes.
+
+> Read AGENTS.md. What have I written about strategy? Cite the notes and leave the files unchanged.
+
+[See examples, privacy guidance and Claude shortcuts](docs/setup.md#use-your-preferred-ai).
+
+## Development
 
 **Developers** can run `npm ci` followed by `npm run dev` with the [pinned Node version](.node-version).
 See [development and testing](docs/setup.md#development-and-testing) for build and verification commands.
