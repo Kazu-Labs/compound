@@ -46,10 +46,11 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:8080**. Stop with **Ctrl+C**. Run only `npm run dev` next time.
+Open **http://127.0.0.1:8080**. Stop with **Ctrl+C**. Run only `npm run dev` next time.
 If either default port is busy, try `npm run dev -- --port 8081 --wsPort 3002` and open
-**http://localhost:8081**. Keep the development server on a trusted network.
-The desktop launcher binds both listeners to the loopback interface.
+**http://127.0.0.1:8081**. Both the desktop launcher and the default development server
+listen only on this computer. In development, `--remoteDevHost` opens both listeners to the
+network. Use that option only with sample data on a trusted network.
 
 ## Keep your notes
 

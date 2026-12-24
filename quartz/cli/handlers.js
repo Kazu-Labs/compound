@@ -455,6 +455,8 @@ export async function handleBuild(argv) {
 
     await build(clientRefresh)
     const server = http.createServer(async (req, res) => {
+      // A live reload can otherwise reuse an old note or search index from disk.
+      res.setHeader("Cache-Control", "no-store")
       if (argv.baseDir && !req.url?.startsWith(argv.baseDir)) {
         console.log(
           styleText(
@@ -564,7 +566,7 @@ export async function handleBuild(argv) {
       }
       throw err
     })
-    const host = argv.desktop ? "127.0.0.1" : undefined
+    const host = argv.desktop || !argv.remoteDevHost ? "127.0.0.1" : undefined
     server.listen(argv.port, host)
     const wss = new WebSocketServer({ port: argv.wsPort, host })
     wss.on("error", (err) => {
@@ -597,6 +599,7 @@ export async function handleBuild(argv) {
         `Started a Quartz server listening at http://${host ?? "localhost"}:${argv.port}${argv.baseDir}`,
       ),
     )
+    if (!host) console.warn("Remote development is enabled. Other devices may read your notes.")
   } else {
     await build(clientRefresh)
     ctx.dispose()

@@ -93,6 +93,14 @@ child.once("message", async () => {
       throw new Error("Missing note composer")
     const index = await fetch(url + "static/contentIndex.json")
     if (!index.ok || !(await index.json()).index) throw new Error("Missing vault index")
+    if (smoke) {
+      const dates = await fetch(url + "static/dates.json")
+      if (!dates.ok) throw new Error("Missing note dates")
+      for (const response of [page, index, dates]) {
+        if (response.headers.get("cache-control") !== "no-store")
+          throw new Error("Stale notes could be cached at " + response.url)
+      }
+    }
     ready = true
     console.log("Compound is ready at " + url + " — keep this window open. Press Ctrl+C to stop.")
     if (smoke) child.kill()
