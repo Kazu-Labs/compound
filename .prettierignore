@@ -3,3 +3,5 @@ node_modules
 .quartz-cache
 .compound
 content/
+desktop/.stage
+desktop/dist

@@ -32,7 +32,7 @@ import {
   History,
 } from "lucide-preact"
 import { collectionOf, label, library, matches, type Note } from "./library"
-import { Highlights, Rediscover, useDay, visits } from "./Rediscover"
+import { Highlights, QuickCapture, Rediscover, useDay, visits } from "./Rediscover"
 import { Notebook } from "./Notebook"
 import { draftKey, read, remember, request, type VaultInfo } from "./vault"
 import { Composer } from "./Composer"
@@ -260,6 +260,13 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
     )
   }
 
+  if (writable && params.has("quick")) {
+    return info ? (
+      <QuickCapture id={info.id} today={today} />
+    ) : (
+      <p role="status">{status || "Opening notebook…"}</p>
+    )
+  }
   const themeLabel = dark ? "Switch to light mode" : "Switch to dark mode"
   return (
     <>

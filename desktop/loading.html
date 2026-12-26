@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'"
+    />
+    <title>Compound</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        background: #fffefd;
+        color: #292825;
+        font: 14px system-ui;
+      }
+      h1 {
+        margin: 8px 0;
+        font:
+          normal 42px Georgia,
+          serif;
+        letter-spacing: -1px;
+      }
+      p {
+        color: #736f68;
+        margin: 4px;
+      }
+      img {
+        margin: auto;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #201f1d;
+          color: #f8f7f4;
+        }
+        p {
+          color: #c5c1b9;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <img src="icon.png" width="60" height="60" alt="" />
+    <h1>Compound</h1>
+    <p>Opening your notebook…</p>
+  </body>
+</html>

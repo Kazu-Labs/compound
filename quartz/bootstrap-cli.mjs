@@ -8,7 +8,6 @@ if (major < 22) {
   process.exit(1)
 }
 import yargs from "yargs"
-import { hideBin } from "yargs/helpers"
 import {
   handleBuild,
   handleCreate,
@@ -72,7 +71,8 @@ async function launchTui() {
   })
 }
 
-yargs(hideBin(process.argv))
+// Both Node and the desktop Node child receive an executable and a script path.
+yargs(process.argv.slice(2))
   .scriptName("quartz")
   .version(version)
   .usage("$0 <cmd> [args]")
