@@ -1,7 +1,7 @@
 {
   "name": "compound-desktop",
   "productName": "Compound",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A private Markdown notebook with daily capture and rediscovery",
   "author": "Kazu Labs",
   "homepage": "https://github.com/Kazu-Labs/compound",

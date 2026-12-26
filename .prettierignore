@@ -5,3 +5,4 @@ node_modules
 content/
 desktop/.stage
 desktop/dist
+demo/dist

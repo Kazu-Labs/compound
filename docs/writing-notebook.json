@@ -1,0 +1,33 @@
+{
+  "format": "compound-markdown-v1",
+  "entries": [
+    {
+      "file": "areas/friday-review.md",
+      "text": "---\ntitle: Friday review\ndate: 2026-06-12\ntags: [\"journal\",\"writing\"]\n---\n\nWhich routine actually helped me write this week? [[the-creative-habit|The creative habit]] gave me ten quiet minutes, and [[morning-pages|Morning pages]] gave me an opening paragraph.\n\n## Next week\nKeep the notebook on the kitchen table. Finish the essay before starting a new one.\n"
+    },
+    {
+      "file": "daily/small-wins.md",
+      "text": "---\ntitle: Small wins\ndate: 2026-06-10\ntags: [\"habits\",\"journal\"]\n---\n\nI wrote on four mornings this week. By Thursday the notebook was already open before I thought about it.\n\n## What helped\nLeaving a pen on the page made it easy to pick up the thread. I borrowed that idea from [[friction-by-design|Friction by design]].\n"
+    },
+    {
+      "file": "notes/a-blank-page.md",
+      "text": "---\ntitle: A blank page\ndate: 2026-06-11\ntags: [\"writing\",\"habits\"]\n---\n\nStop in the middle of a sentence. Tomorrow, instead of facing an empty page, I can finish yesterday’s thought.\n\nTry this tomorrow and see if it helps.\n"
+    },
+    {
+      "file": "notes/morning-pages.md",
+      "text": "---\ntitle: Morning pages\ndate: 2026-06-05\ntags: [\"writing\",\"ritual\"]\n---\n\nOne page before I look at a screen. No editing.\n\n## A line worth keeping\nAt the end of the block I heard the river for the first time in months.\n\nSave this line for [[the-quiet-mile|The quiet mile]].\n"
+    },
+    {
+      "file": "notes/the-creative-habit.md",
+      "text": "---\ntitle: The creative habit\ndate: 2026-06-12\ntags: [\"writing\",\"habits\"]\n---\n\nI kept waiting for a quiet morning to write. Then I tried giving the first ten minutes of every day to [[morning-pages|Morning pages]].\n\n> The trick is to make starting easier than skipping.\n\n## A small experiment\nLeave a notebook open on the kitchen table. Write one page while the coffee brews. On Friday, look back at [[small-wins|Small wins]] and circle one idea to keep.\n"
+    },
+    {
+      "file": "projects/the-quiet-mile.md",
+      "text": "---\ntitle: The quiet mile\ndate: 2026-06-09\ntags: [\"writing\",\"essay\"]\n---\n\nAt the end of the block I heard the river for the first time in months.\n\nThe river had always been there. What changed was a pair of headphones, forgotten on the kitchen table.\n\n## Draft notes\nThe opening came from [[morning-pages|Morning pages]]. Tomorrow, take the long route and listen for what else I’ve missed.\n"
+    },
+    {
+      "file": "resources/friction-by-design.md",
+      "text": "---\ntitle: Friction by design\ndate: 2026-06-03\ntags: [\"design\",\"habits\"]\n---\n\nA book on my pillow gets read. The same book on the shelf stays there for weeks.\n\n## Try this\nGive the next action a physical cue. [[the-creative-habit|The creative habit]] is my first test of that idea.\n"
+    }
+  ]
+}

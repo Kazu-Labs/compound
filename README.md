@@ -3,19 +3,29 @@
 [![Build and installer checks](https://github.com/Kazu-Labs/compound/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Kazu-Labs/compound/actions/workflows/build.yml)
 [Latest release](https://github.com/Kazu-Labs/compound/releases/latest) · [MIT license](LICENSE.txt)
 
-**Find the idea you remember, even when you forget where you wrote it.** Compound keeps your
-notes in Markdown files on your computer. Search your notebook, link ideas with `[[` and
-rediscover past notes. No account or API key required.
+**A local Markdown notebook for macOS, Windows and Linux.** Search a phrase you remember,
+follow a link to an old journal entry and see which drafts grew out of it. Your notes stay
+in ordinary files on your computer. No account or API key required.
 
-## Download Compound v0.4.0
+[Download v0.5.0](#download-compound-v050) · [Try the demo notebook](#try-the-demo-notebook) · [Browser setup](#start-in-three-steps) · [Use AI](#use-your-preferred-ai) · [Get help](#get-help)
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/reading.png">
+  <img alt="Search for The creative habit, follow Morning pages to The quiet mile, then read the essay in dark focus mode and open the Markdown editor." src="docs/compound-demo.gif">
+</picture>
+
+[Watch the 25-second demo (MP4)](docs/compound-demo.mp4?raw=true) · [Home](docs/home.png) · [Light](docs/reading.png) · [Dark](docs/dark.png) · [Mobile](docs/mobile.png)
+
+## Download Compound v0.5.0
 
 | Your computer          | Download                                                                                                               | How to install                                         |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Mac with Apple silicon | [Mac DMG (Apple silicon)](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound-0.4.0-mac-arm64.dmg) | Open the DMG and drag Compound to Applications.        |
-| Mac with Intel         | [Mac DMG (Intel)](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound-0.4.0-mac-x64.dmg)           | Open the DMG and drag Compound to Applications.        |
-| Windows 10 or 11 (x64) | [Windows EXE](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound-0.4.0-win-x64.exe)               | Open the installer. Compound starts when it finishes.  |
-| Ubuntu or Debian (x64) | [Linux DEB](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound-0.4.0-linux-amd64.deb)             | Open the package in your software installer.           |
-| Other Linux (x64)      | [Linux AppImage](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound-0.4.0-linux-x86_64.AppImage)  | Allow execution in file properties, then double-click. |
+| Mac with Apple silicon | [Mac DMG (Apple silicon)](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-mac-arm64.dmg) | Open the DMG and drag Compound to Applications.        |
+| Mac with Intel         | [Mac DMG (Intel)](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-mac-x64.dmg)           | Open the DMG and drag Compound to Applications.        |
+| Windows 10 or 11 (x64) | [Windows EXE](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-win-x64.exe)               | Open the installer. Compound starts when it finishes.  |
+| Ubuntu or Debian (x64) | [Linux DEB](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-linux-amd64.deb)             | Open the package in your software installer.           |
+| Other Linux (x64)      | [Linux AppImage](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-linux-x86_64.AppImage)  | Allow execution in file properties, then double-click. |
 
 **Which Mac?** Open the **Apple menu → About This Mac**. Choose Apple silicon if you see an Apple chip
 such as M1 or M4, or Intel if you see an Intel processor.
@@ -23,22 +33,12 @@ such as M1 or M4, or Intel if you see an Intel processor.
 These installers are unsigned. macOS and Windows may block them. Keep your security settings
 enabled and try the [browser version](#start-in-three-steps) if needed.
 
-[![Download Compound for the browser (ZIP)](docs/download.svg)](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound.zip)
-
-[First note](#desktop-app) · [Browser setup](#start-in-three-steps) · [Import & backup](#import-and-back-up-notes) · [Use AI](#use-your-preferred-ai) · [Get help](#get-help)
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/dark.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/home.png">
-  <img alt="A Friday reminder links to Reading. Searching for #habit finds the reminder, and both notes appear together in Graph view." src="docs/compound-demo.gif">
-</picture>
-
-[Download the 22-second demo (MP4)](docs/compound-demo.mp4?raw=true) · [Light mode](docs/home.png) · [Dark mode](docs/dark.png)
+[![Download Compound for the browser (ZIP)](docs/download.svg)](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound.zip)
 
 ## Desktop app
 
 Open Compound and allow a minute for the first launch. Everything you need is included.
-Your new notebook starts empty.
+New desktop notebooks start empty. [Try the sample notebook](#try-the-demo-notebook) or write your first note.
 
 1. Choose **New note**, give it a title, write a few lines and select **Save note**.
 2. Leave Compound running and press **⌘+Shift+Space** on Mac or **Ctrl+Shift+Space** on
@@ -50,13 +50,29 @@ Your new notebook starts empty.
 **Import & backup → Download backup**. In the desktop app, choose **Import & backup → Restore notes**
 and select the backup. For attachments, use a [full folder backup](docs/desktop.md#your-notebook).
 
-[Desktop guide and updates](docs/desktop.md) · [Release notes and checksums](https://github.com/Kazu-Labs/compound/releases/tag/v0.4.0)
+[Desktop guide and updates](docs/desktop.md) · [Release notes and checksums](https://github.com/Kazu-Labs/compound/releases/tag/v0.5.0)
+
+## Try the demo notebook
+
+[Download the seven writing notes](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/writing-notebook.json)
+to follow the video. You can also find the file in [docs](docs/writing-notebook.json) in the browser ZIP.
+
+1. Open **Import & backup → Restore notes → Choose backup**. Select `writing-notebook.json`,
+   review the files and choose **Restore 7 notes** in a fresh notebook. Existing notes are skipped by default.
+2. Press **⌘+K** on Mac or **Ctrl+K** on Windows or Linux. Search for `creative` and press
+   **Enter**. A matching title comes before notes that just mention the phrase.
+3. Follow **Morning pages**. In **Connections**, choose **The quiet mile** to see how a journal
+   entry became the opening line of an essay. **Backlinks** lists notes that link to the one you're reading.
+4. Try the moon or sun button to switch themes. On a wide screen, choose **Focus mode** to
+   hide both sidebars. Press **Esc** to bring them back.
+
+[Connections graph](docs/reading-graph.png) · [Focus mode](docs/focus.png) · [Markdown editor](docs/editor.png)
 
 ## Start in three steps
 
-The **browser version** runs locally and includes the sample notebook shown in the demo.
+The **browser version** runs locally with a starter notebook about reading. The writing notes from the video are optional.
 
-1. [Download Compound.zip](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound.zip)
+1. [Download Compound.zip](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound.zip)
    and extract the whole folder somewhere you want to keep it, such as Documents.
 2. Open the launcher for your computer.
 
@@ -90,9 +106,9 @@ With the examples open, add a reminder that links back to your reading list.
    link. Under **Backlinks** on the Reading page, you’ll see the reminder you just wrote.
 3. Choose **Graph view** to see what else links to Reading. Select a title to open it.
 
-[See the finished graph](docs/reading-graph.png)
-
-Open the reminder and choose **Edit**. Change the title or text and press **Ctrl+Enter** or
+Open the reminder and choose **Edit**. Use the toolbar for headings, bold, italics, quotes,
+checklists and links. Select text and press **Ctrl+B** or **Ctrl+I** (use **⌘** on Mac) to format it.
+Press **Ctrl+Enter** or
 **⌘+Enter** to save. The file stays at `content/notes/friday-reading-review.md`, so links still work.
 Press **?** for shortcuts.
 
@@ -127,7 +143,7 @@ folder. Publishing the repository or generated site can expose your notes.
 
 ## Use your preferred AI
 
-**In any chat**, choose **Use with AI** in Compound, select notes and ask a question. Choose
+Choose **Use with AI** in the sidebar, select notes and ask a question. Choose
 **Review prompt**, check the text, then **Copy prompt** and paste it into your chat.
 Compound sends nothing automatically. Once you paste, the chat provider’s privacy settings apply.
 
@@ -147,4 +163,4 @@ Gemini CLI or a similar tool. Try this with the sample notes.
 - **Developing locally?** Use the [pinned Node version](.node-version), then run `npm ci` and
   `npm run dev`. See [development and testing](docs/setup.md#development-and-testing).
 
-Built with [Quartz](https://github.com/jackyzha0/quartz), [Inter](https://rsms.me/inter/) and [Lucide](https://lucide.dev/).
+Built with [Quartz](https://github.com/jackyzha0/quartz), [Inter](https://rsms.me/inter/), [Newsreader](quartz/static/newsreader-LICENSE.txt) and [Lucide](https://lucide.dev/).

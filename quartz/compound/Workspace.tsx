@@ -1,6 +1,6 @@
 import { Assistant } from "./Assistant"
-import { Graph } from "./Graph"
-import { Landscape } from "./Landscape"
+import { Graph, Connections } from "./Graph"
+import { createPortal } from "preact/compat"
 import { render } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import {
@@ -17,7 +17,9 @@ import {
   Hash,
   House,
   Moon,
-  Network,
+  Share2,
+  Minimize2,
+  Maximize2,
   PanelLeft,
   Plus,
   Search,
@@ -86,6 +88,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   const [query, setQuery] = useState("")
   const [stars, setStars] = useState(readStars)
   const [dark, setDark] = useState(document.documentElement.getAttribute("saved-theme") === "dark")
+  const [focused, setFocused] = useState(false)
   const [drawer, setDrawer] = useState(false)
 
   const today = useDay()
@@ -105,13 +108,25 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   useEffect(() => {
     const media = matchMedia("(max-width: 800px)")
     function resetMenu() {
+      setFocused(false)
       setDrawer(false)
       document.body.classList.remove("collapsed")
     }
     media.addEventListener("change", resetMenu)
     return () => media.removeEventListener("change", resetMenu)
   }, [])
+  const meta = document.getElementById("note-meta")
+  const context = document.getElementById("note-panel")
+  useEffect(() => {
+    const reader = document.querySelector<HTMLElement>("#quartz-body > .reader")
+    if (reader) reader.inert = drawer
+    if (context) context.inert = drawer
+  }, [drawer])
   const current = notes.find((note) => note.slug === slug)
+  const readerNotes = current
+    ? [current, ...notes.filter((note) => note !== current).slice(0, 4)]
+    : []
+  const date = current?.date && Date.parse(current.date)
   const collections = [
     ...new Set([...Object.keys(icons), ...notes.map((note) => collectionOf(note.slug))]),
   ]
@@ -175,12 +190,20 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   function focusSearch() {
     setDrawer(false)
     if (!dashboard) location.assign(url + "?search")
-    else input.current?.focus()
+    else
+      requestAnimationFrame(() => {
+        input.current?.focus()
+        input.current?.scrollIntoView({ block: "center", behavior: "instant" })
+      })
   }
 
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (dialog) return
+      if (e.key === "Escape" && focused) {
+        setFocused(false)
+        return
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g") {
         e.preventDefault()
         setDialog("graph")
@@ -216,7 +239,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
     }
     window.addEventListener("keydown", shortcut)
     return () => window.removeEventListener("keydown", shortcut)
-  }, [dialog, drawer, info])
+  }, [dialog, drawer, info, focused])
 
   useEffect(() => {
     if (dialog) modal.current?.showModal()
@@ -270,6 +293,28 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   const themeLabel = dark ? "Switch to light mode" : "Switch to dark mode"
   return (
     <>
+      {current &&
+        context &&
+        createPortal(
+          <Connections notes={notes} current={current} url={url} open={open} />,
+          context,
+        )}
+      {current &&
+        meta &&
+        createPortal(
+          <div class="note-details">
+            {typeof date === "number" && Number.isFinite(date) && (
+              <time dateTime={current.date}>
+                <CalendarDays />
+                {format.format(date)}
+              </time>
+            )}
+            {current.tags.map((t) => (
+              <a href={url + "?tag=" + encodeURIComponent(t)}>#{t}</a>
+            ))}
+          </div>,
+          meta,
+        )}
       {drawer && <div class="scrim" onClick={() => setDrawer(false)} />}
       <aside class={drawer ? "shown" : ""} ref={panel} tabIndex={-1}>
         <a class="brand" href={url}>
@@ -280,12 +325,10 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
           <X />
         </button>
         <nav aria-label="Vault">
-          {writable && (
-            <button disabled={!info} onClick={() => open("today")}>
-              <CalendarDays />
-              Today
-            </button>
-          )}
+          <button onClick={focusSearch}>
+            <Search />
+            Search<kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
+          </button>
           {navigation.map(([id, text, Icon]) => (
             <a
               href={id === "home" ? url : url + "?view=" + id}
@@ -295,51 +338,72 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               {text}
             </a>
           ))}
-          <button onClick={() => open("discover")}>
-            <History />
-            {current ? "Related notes" : "Rediscover"}
-          </button>
-          <button
-            onClick={() => {
-              setDrawer(false)
-              setDialog("graph")
-            }}
-          >
-            <Network />
+          {writable && (
+            <button disabled={!info} onClick={() => open("today")}>
+              <CalendarDays />
+              Today
+            </button>
+          )}
+          <button onClick={() => open("graph")}>
+            <Share2 />
             Graph view
           </button>
-          <button
-            disabled={!!status}
-            onClick={() => {
-              setDrawer(false)
-              setDialog("ai")
-            }}
-          >
+          {!current && (
+            <button onClick={() => open("discover")}>
+              <History />
+              Rediscover
+            </button>
+          )}
+          <button disabled={!!status} onClick={() => open("ai")}>
             <Sparkles />
             Use with AI
           </button>
-          <h2>Collections</h2>
-          {collections.map((key) => {
-            const Icon = Object.hasOwn(icons, key) ? icons[key] : FolderOpen
-            return (
-              <a
-                href={url + "?collection=" + encodeURIComponent(key)}
-                aria-current={collection === key ? "page" : undefined}
-              >
-                <Icon data-kind={key} />
-                <span>{label(key)}</span>
-                <small>{counts.get(key) || 0}</small>
-              </a>
-            )
-          })}
-          {!!tags.size && (
+          {current && (
             <>
               <h2>
-                Tags{" "}
-                <a href={url + "tags/"}>
-                  See all <ChevronRight />
+                Notes{" "}
+                <a href={url + "?view=all"}>
+                  View all <ChevronRight />
                 </a>
               </h2>
+              {readerNotes.map((note) => (
+                <a
+                  key={note.slug}
+                  href={url + note.slug}
+                  title={note.title}
+                  aria-current={note === current ? "page" : undefined}
+                >
+                  <FileText />
+                  <span>{note.title}</span>
+                </a>
+              ))}
+            </>
+          )}
+          <details open={!current}>
+            <summary>
+              Collections <ChevronRight />
+            </summary>
+
+            {collections.map((key) => {
+              const Icon = Object.hasOwn(icons, key) ? icons[key] : FolderOpen
+              return (
+                <a
+                  href={url + "?collection=" + encodeURIComponent(key)}
+                  aria-current={!current && collection === key ? "page" : undefined}
+                >
+                  <Icon data-kind={key} />
+                  <span>{label(key)}</span>
+                  <small>{counts.get(key) || 0}</small>
+                </a>
+              )
+            })}
+          </details>
+          {!!tags.size && (
+            <details open={!!tag}>
+              <summary>
+                Tags <ChevronRight />
+              </summary>
+
               {topTags.map(([key]) => (
                 <a
                   class="tag"
@@ -350,7 +414,10 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
                   <span>{key}</span>
                 </a>
               ))}
-            </>
+              <a href={url + "tags/"} class="tag">
+                All tags <ChevronRight />
+              </a>
+            </details>
           )}
         </nav>
         {writable && (
@@ -377,13 +444,17 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
           Help & shortcuts<kbd>?</kbd>
         </button>
       </aside>
-      <header inert={drawer}>
+      <header inert={drawer} class={focused ? "focused" : ""}>
         <button
           ref={toggle}
           class="icon"
           title="Toggle sidebar"
           aria-label="Toggle sidebar"
           onClick={() => {
+            if (focused) {
+              setFocused(false)
+              return
+            }
             if (matchMedia("(max-width: 800px)").matches) setDrawer(true)
             else {
               document.body.classList.toggle("collapsed")
@@ -392,7 +463,17 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         >
           <PanelLeft />
         </button>
-        <span class="crumb">{heading}</span>
+        <span class="crumb">
+          {current ? (
+            <>
+              <a href={url + "?collection=" + encodeURIComponent(collection!)}>{heading}</a>
+              <span>/</span>
+              <b>{current.title}</b>
+            </>
+          ) : (
+            heading
+          )}
+        </span>
         <div class="actions">
           {!dashboard && (
             <button
@@ -402,16 +483,6 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               onClick={focusSearch}
             >
               <Search />
-            </button>
-          )}
-          {current && (
-            <button
-              class="icon reader-ai"
-              title="Use this note with AI"
-              aria-label="Use this note with AI"
-              onClick={() => setDialog("ai")}
-            >
-              <Sparkles />
             </button>
           )}
           {current && writable && current.filePath && (
@@ -427,6 +498,16 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             </button>
           )}
           {current && star(current)}
+          {current && (
+            <button
+              class="icon focus-toggle"
+              aria-label={focused ? "Exit focus mode" : "Focus mode"}
+              title={focused ? "Exit focus mode" : "Focus mode"}
+              onClick={() => setFocused(!focused)}
+            >
+              {focused ? <Minimize2 /> : <Maximize2 />}
+            </button>
+          )}
           <button class="icon" title={themeLabel} aria-label={themeLabel} onClick={flipTheme}>
             {dark ? <Sun /> : <Moon />}
           </button>
@@ -446,23 +527,30 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
       {home && (
         <main inert={drawer}>
           <section class={dashboard ? "hero" : "section-title"}>
-            {dashboard && <Landscape />}
             <h1>
-              {dashboard
-                ? welcome || (!status && !notes.length)
-                  ? "Welcome"
-                  : "Welcome back"
-                : heading}
+              {!dashboard ? (
+                heading
+              ) : welcome || (!status && !notes.length) ? (
+                <>
+                  Your <em>notebook</em>
+                </>
+              ) : (
+                <>
+                  Welcome <em>back</em>
+                </>
+              )}
             </h1>
             <p>
               {dashboard
-                ? notes.length +
-                  " note" +
-                  (notes.length === 1 ? "" : "s") +
-                  " across " +
-                  counts.size +
-                  " collection" +
-                  (counts.size === 1 ? "" : "s")
+                ? !status && !notes.length
+                  ? "A private space for your ideas."
+                  : notes.length +
+                    " note" +
+                    (notes.length === 1 ? "" : "s") +
+                    " across " +
+                    counts.size +
+                    " collection" +
+                    (counts.size === 1 ? "" : "s")
                 : filtered.length + " note" + (filtered.length === 1 ? "" : "s")}
             </p>
           </section>
@@ -504,7 +592,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               <button class="icon dismiss" aria-label="Dismiss welcome" onClick={dismissWelcome}>
                 <X />
               </button>
-              <h2>Make this notebook yours</h2>
+              <h2>{info.examples ? "Make this notebook yours" : "Start with a thought"}</h2>
               <p>Your notes stay on this computer as Markdown files.</p>
               <div>
                 <button
@@ -537,50 +625,54 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
           {recent && !status && !welcome && !!notes.length && (
             <Highlights {...{ notes, stars, today, url, open }} id={info?.id} />
           )}
-          <div class="list-head">
-            <h2>{recent ? "Recent notes" : searching ? "Search results" : "Notes"}</h2>
-            {recent && (
-              <a href={url + "?view=all"}>
-                View all <ArrowRight />
-              </a>
-            )}
-          </div>
-          <section class="rows" aria-live="polite">
-            {results.slice(0, recent ? 6 : limit).map((note) => {
-              const kind = collectionOf(note.slug)
-              const Icon = Object.hasOwn(icons, kind) ? icons[kind] : Bookmark
-              const date = note.date && Date.parse(note.date)
-              return (
-                <div class="row" key={note.slug}>
-                  <a href={url + note.slug}>
-                    <span class="tile" data-kind={kind}>
-                      <Icon />
-                    </span>
-                    <span class="summary">
-                      <strong>{note.title}</strong>
-                      <span>
-                        {note.content.trim().slice(0, 240).replace(/\s+/g, " ") || label(kind)}
-                      </span>
-                    </span>
-                    {typeof date === "number" && Number.isFinite(date) && (
-                      <time dateTime={note.date}>{format.format(date)}</time>
-                    )}
+          {!(recent && welcome && !notes.length && !status) && (
+            <>
+              <div class="list-head">
+                <h2>{recent ? "Recent notes" : searching ? "Search results" : "Notes"}</h2>
+                {recent && (
+                  <a href={url + "?view=all"}>
+                    View all <ArrowRight />
                   </a>
-                  {star(note)}
-                </div>
-              )
-            })}
-            {!results.length && (
-              <div class="empty">
-                {status ||
-                  (searching
-                    ? "No matching notes. Try a shorter search or a #tag."
-                    : view === "starred"
-                      ? "Click the star next to a note to keep it here."
-                      : "Use New note to add your first entry.")}
+                )}
               </div>
-            )}
-          </section>
+              <section class="rows" aria-live="polite">
+                {results.slice(0, recent ? 6 : limit).map((note) => {
+                  const kind = collectionOf(note.slug)
+                  const Icon = Object.hasOwn(icons, kind) ? icons[kind] : Bookmark
+                  const date = note.date && Date.parse(note.date)
+                  return (
+                    <div class="row" key={note.slug}>
+                      <a href={url + note.slug}>
+                        <span class="tile" data-kind={kind}>
+                          <Icon />
+                        </span>
+                        <span class="summary">
+                          <strong>{note.title}</strong>
+                          <span>
+                            {note.content.trim().slice(0, 240).replace(/\s+/g, " ") || label(kind)}
+                          </span>
+                        </span>
+                        {typeof date === "number" && Number.isFinite(date) && (
+                          <time dateTime={note.date}>{format.format(date)}</time>
+                        )}
+                      </a>
+                      {star(note)}
+                    </div>
+                  )
+                })}
+                {!results.length && (
+                  <div class="empty">
+                    {status ||
+                      (searching
+                        ? "No matching notes. Try a shorter search or a #tag."
+                        : view === "starred"
+                          ? "Click the star next to a note to keep it here."
+                          : "Use New note to add your first entry.")}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
           {!recent && results.length > limit && (
             <button class="more" onClick={() => setLimit(limit + 50)}>
               Show more
@@ -589,7 +681,13 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         </main>
       )}
       <dialog
-        class={dialog === "graph" ? "graph-dialog" : ""}
+        class={
+          dialog === "graph"
+            ? "graph-dialog"
+            : dialog === "new" || dialog === "edit"
+              ? "write-dialog"
+              : ""
+        }
         ref={modal}
         aria-labelledby="dialog-title"
         onClose={() => setDialog("")}
