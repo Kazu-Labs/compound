@@ -31,6 +31,17 @@ export const compoundResources: QuartzEmitterPluginInstance = {
       content: JSON.stringify(Object.fromEntries(dates)),
     })
     if (!ctx.incremental) {
+      // A single transferable file for browsers that support local HTML.
+      const pocket = await readFile("quartz/static/pocket/index.html", "utf8")
+      const script = await readFile("quartz/static/pocket/pocket.js", "utf8")
+      yield write({
+        ctx,
+        slug: "static/pocket/compound-pocket" as FullSlug,
+        ext: ".html",
+        content: pocket
+          .replace(/<link[^>]*>/g, "")
+          .replace(/<script src="pocket.js"><\/script>/, () => "<script>" + script + "</script>"),
+      })
       for (const [file, ext] of [
         ["files/inter-latin-wght-normal.woff2", ".woff2"],
         ["LICENSE", ".txt"],

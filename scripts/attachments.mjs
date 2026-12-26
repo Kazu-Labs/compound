@@ -3,12 +3,9 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { safeFolder } from "./snapshots.mjs"
 
-export async function attach(root, { data, name }) {
-  if (typeof data !== "string" || typeof name !== "string" || data.length > 17 * 1024 * 1024)
-    throw new Error("Invalid attachment")
-  const bytes = Buffer.from(data, "base64")
+export function attachmentType(bytes) {
   const header = bytes.toString("latin1", 0, 12)
-  const ext = header.startsWith("\x89PNG\r\n\x1a\n")
+  return header.startsWith("\x89PNG\r\n\x1a\n")
     ? "png"
     : header.startsWith("\xff\xd8\xff")
       ? "jpg"
@@ -19,6 +16,13 @@ export async function attach(root, { data, name }) {
           : header.startsWith("%PDF-")
             ? "pdf"
             : null
+}
+
+export async function attach(root, { data, name }) {
+  if (typeof data !== "string" || typeof name !== "string" || data.length > 17 * 1024 * 1024)
+    throw new Error("Invalid attachment")
+  const bytes = Buffer.from(data, "base64")
+  const ext = attachmentType(bytes)
   if (!ext || bytes.length > 12 * 1024 * 1024) throw new Error("Unsupported attachment")
   const stem =
     name

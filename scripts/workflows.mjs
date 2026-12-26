@@ -1,6 +1,17 @@
 import { randomUUID } from "node:crypto"
 import { prepareNote } from "./note.mjs"
 
+export function calendarDay(value) {
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d\d-\d\d$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value
+  )
+}
+
+export const dueSuffix = (due) => (due ? " 📅 " + due : "")
+
 // Track the original UTF-16 offset so checking a task changes exactly one character.
 export function unfinished(text) {
   const tasks = []
@@ -26,7 +37,20 @@ export function unfinished(text) {
       continue
     }
     const box = raw.match(/^(?:[-*+]|\d+[.)])\s+\[ \]\s+(.+)/)
-    if (box) tasks.push({ offset: line.index + line[0].indexOf("[ ]") + 1, task: box[1].trim() })
+    if (!box || !box[1].trim()) continue
+    // Only a trailing calendar marker is a deadline. Dates in prose stay untouched.
+    const rawTask = box[1].trim()
+    const match = rawTask.match(/[ \t]+📅[ \t]+(\d{4}-\d\d-\d\d)$/)
+    const due = match && calendarDay(match[1]) ? match[1] : ""
+    const task = due ? rawTask.slice(0, match.index) : rawTask
+    const end = line.index + line[0].trimEnd().length
+    tasks.push({
+      offset: line.index + line[0].indexOf("[ ]") + 1,
+      task,
+      due,
+      end,
+      suffix: end - rawTask.length + task.length,
+    })
   }
   return tasks
 }

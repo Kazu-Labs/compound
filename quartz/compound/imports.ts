@@ -1,4 +1,14 @@
 import { unzipSync } from "fflate"
+import { portableMarker } from "../../scripts/note.mjs"
+
+// Older exports used the default download name without a ZIP comment.
+export async function isCompoundZip(file: File) {
+  return (
+    /^Compound-\d{4}-\d{2}-\d{2}(?: \(\d+\))?\.zip$/i.test(file.name) ||
+    (await file.slice(-portableMarker.length).text()) === portableMarker
+  )
+}
+
 type Entry = { file: string; text: string }
 export function usable(file: string) {
   return (

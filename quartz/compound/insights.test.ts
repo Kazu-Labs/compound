@@ -1,8 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { zipSync, strToU8 } from "fflate"
-import { fromZip } from "./imports"
-import { mention, passages, suggestions, cite } from "./insights"
+import { fromZip, isCompoundZip } from "./imports"
+import { mention, passages, suggestions, cite, organize } from "./insights"
 import { matches } from "./library"
 
 const note = {
@@ -46,4 +46,24 @@ test("import Markdown from Notion and Obsidian ZIPs without hidden or unsafe pat
     ),
     [{ file: "Folder/Note.md", text: "[[Other]]" }],
   )
+})
+
+test("renamed Compound exports and earlier downloads use the restore preview", async () => {
+  assert.equal(await isCompoundZip(new File(["Compound Markdown v1"], "Trip.zip")), true)
+  assert.equal(await isCompoundZip(new File([], "Compound-2026-12-26 (1).zip")), true)
+  assert.equal(await isCompoundZip(new File([], "Obsidian.zip")), false)
+})
+
+test("organization offers unused tags and safe collections without mutating notes", () => {
+  assert.deepEqual(organize("Project roadmap #writing #draft", [note], "Writing"), {
+    collection: "projects",
+    tags: ["draft"],
+  })
+  assert.equal(organize("https://example.org", [], "").collection, "resources")
+  const old = { ...note, slug: "archive/old" }
+  assert.deepEqual(organize("Thoughts", [old, { ...old, slug: "archive/past" }], ""), {
+    collection: "",
+    tags: ["writing"],
+  })
+  assert.deepEqual(note.tags, ["writing"])
 })

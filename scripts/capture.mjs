@@ -1,4 +1,4 @@
-import { portable } from "./portable.mjs"
+import { maxArchiveBytes, portable, restoreZip } from "./portable.mjs"
 import { mkdir, realpath, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { prepareNote } from "./note.mjs"
@@ -31,16 +31,31 @@ export async function captureRequest(req, res, { port, directory }) {
     res.end(message)
   }
   const { host, origin } = req.headers
+  const vault = req.url === "/_compound/vault"
+  const zip = vault && req.headers["content-type"] === "application/zip"
   if (
     req.method !== "POST" ||
     !["localhost", "127.0.0.1", "[::1]"].some((name) => host === name + ":" + port) ||
     origin !== "http://" + host ||
-    req.headers["content-type"] !== "application/json" ||
+    (!zip && req.headers["content-type"] !== "application/json") ||
     !["::1", "127.0.0.1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
   )
     return reply(403, "Open Compound on localhost to save notes.")
   try {
-    const vault = req.url === "/_compound/vault"
+    if (zip) {
+      const chunks = []
+      let size = 0
+      for await (const chunk of req) {
+        size += chunk.length
+        if (size > maxArchiveBytes) return reply(413, "Choose a ZIP under 144 MB.")
+        chunks.push(chunk)
+      }
+      const result = await writes.runExclusive(() =>
+        restoreZip(directory, Buffer.concat(chunks), req.headers["x-compound-confirm"]),
+      )
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" })
+      return res.end(JSON.stringify(result))
+    }
     let data = ""
     let size = 0
     req.setEncoding("utf8")

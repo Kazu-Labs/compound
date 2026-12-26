@@ -1,0 +1,9 @@
+{
+  "name": "Compound Pocket",
+  "short_name": "Pocket",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "theme_color": "#b84e2b",
+  "background_color": "#faf9f6",
+  "icons": [{ "src": "icon.png", "sizes": "1024x1024", "type": "image/png" }]
+}

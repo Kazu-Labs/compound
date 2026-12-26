@@ -29,7 +29,9 @@ chmod +x Compound-0.5.0-linux-x86_64.AppImage
 
 The app starts empty. To migrate from the browser launcher, download a backup there and
 choose **Import & backup → Restore notes** in the app. The two notebooks are independent.
-For a migration including attachments, close both copies and use a full folder backup.
+For a migration including attachments on v0.5.0, close both copies and use a full folder backup.
+If both copies use the development build, you can also [move notes and linked attachments
+by ZIP](development.md#take-your-files-with-you).
 
 **Compound → Show notes folder** opens the desktop notebook. The default locations are
 
@@ -56,6 +58,9 @@ and every six hours. Use **Compound → Check for updates** to check manually. W
 compatible release is available, it downloads in the background and installs at quit. Offline
 checks can fail without interrupting the notebook. The updater sends no notes. GitHub receives
 ordinary network request information. Replace DEB installations using your package manager.
+
+In the beta, the download prompt offers **When I quit** and **Restart now**. Save open work
+before restarting. **Check for updates** reopens the choice after the download finishes.
 
 Automatic delivery requires a newer published desktop release with matching update metadata
 and binaries. Mac updates require signed builds. For v0.5.0 on Mac, install the next version manually.
@@ -101,3 +106,14 @@ Never commit certificates, API keys or passwords.
 
 The command fails when credentials are missing or verification fails. It never publishes.
 Run `npm run smoke` and check installation and updates on a clean machine before distributing.
+
+### Build signed packages in GitHub Actions
+
+The manual **Sign desktop installers** workflow runs from `main`. Create protected environments
+named `macos-signing` and `windows-signing`, restrict deployments to `main`, and configure the
+matching credentials listed above as environment secrets. Use a base64 certificate bundle for
+each certificate link when the runner has no local certificate file.
+
+The workflow builds on separate Apple silicon, Intel Mac and Windows runners. Only the signing
+step receives the credentials. Each job verifies signatures, launches the packaged capture test
+and stores the packages and update files for seven days. Publishing remains a separate step.

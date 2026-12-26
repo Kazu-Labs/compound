@@ -37,15 +37,17 @@ enabled and try the [browser version](#start-in-three-steps) if needed.
 
 ## Try the development version
 
-The downloads above are v0.5.0. In the current source build, press **C** to save a thought,
-link or screenshot to **Inbox**. Choose **Review inbox** to file captures one at a time.
-Try searching for `ideas I had last week about writing`.
-Open **Tasks** to finish a checklist item without hunting for the original note.
+The installers above contain v0.5.0. The source build is **1.0.0 beta 1**.
 
-Use **Settings & tools** to combine notes into a draft, review older ideas, import notes or
-restore a backup. **Export Markdown ZIP** bundles notes and their linked Compound images and PDFs.
-The desktop capture shortcut now saves to Inbox. **Today** still adds to
-your daily log. These workflows work offline after setup.
+[Watch the beta walkthrough](docs/preview/compound-beta.mp4?raw=true) · [Home in light mode](docs/preview/home.png) · [Dark mode](docs/preview/dark.png) · [Phone capture](docs/preview/pocket.png)
+
+Start with **Explore examples** or type a thought directly on Home. Save it to **Inbox**,
+or choose **Task** to add it to today’s agenda. **Ctrl+K** or **⌘+K** searches your notebook
+and previews matches. Try `ideas I had last week about writing`.
+
+- [Plan your day](docs/development.md#plan-your-day) and check off work from any note.
+- [Capture on your phone](docs/development.md#capture-on-your-phone) while your computer is off.
+- [Move your notebook](docs/development.md#take-your-files-with-you) with a Markdown ZIP, including linked images and PDFs.
 
 [Development guide](docs/development.md) · [Web clipper](clipper/README.md) · [Build the desktop app](docs/desktop.md#build-on-your-target-system)
 

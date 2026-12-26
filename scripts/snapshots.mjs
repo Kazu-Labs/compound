@@ -41,13 +41,17 @@ async function save(folder, value, limit) {
       await rm(path.join(folder, old), { force: true })
   return name
 }
-export async function dailyBackup(root, build) {
+export async function dailyBackup(root, build, force = false) {
   const folder = await storage(root, "backups")
   const [latest] = await list(folder)
-  if (latest && new Date(Number(latest.slice(0, 13))).toDateString() === new Date().toDateString())
-    return
+  if (
+    !force &&
+    latest &&
+    new Date(Number(latest.slice(0, 13))).toDateString() === new Date().toDateString()
+  )
+    return Number(latest.slice(0, 13))
   const copy = await build()
-  if (copy.entries.length) await save(folder, copy, 14)
+  if (copy.entries.length) return Number((await save(folder, copy, 14)).slice(0, 13))
 }
 function directory(root, kind, file) {
   if (kind === "history" && typeof file === "string") return storage(root, "history", digest(file))

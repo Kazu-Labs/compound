@@ -1,5 +1,6 @@
 import { Archive, BookOpen, Compass, FileText, Folder, Undo2, ArrowUpRight } from "lucide-preact"
 import { useEffect, useState } from "preact/hooks"
+import { organize } from "./insights"
 import { label, type Note } from "./library"
 import { request, type Fields } from "./vault"
 
@@ -89,6 +90,7 @@ export function InboxReview({
   const text = opened?.body
     .replace(/^!\[[^\]\n]*\]\(attachments\/[a-z0-9-]+\.(?:png|jpg|webp|gif)\)$/m, "")
     .trim()
+  const proposed = organize(opened?.body ?? "", [], "").collection
   const excerpt =
     opened && text?.split("\n")[0] === opened.title ? text.slice(opened.title.length).trim() : text
   return (
@@ -123,10 +125,10 @@ export function InboxReview({
             !error && <p role="status">Opening capture…</p>
           )}
           <fieldset disabled={busy || !opened || !!error}>
-            <legend>Move to</legend>
+            <legend>Move to{proposed ? " · Suggested " + label(proposed) : ""}</legend>
             <div class="destinations">
               {destinations.map(([key, Icon]) => (
-                <button onClick={() => file(key)}>
+                <button class={proposed === key ? "proposed" : ""} onClick={() => file(key)}>
                   <Icon />
                   {label(key)}
                 </button>

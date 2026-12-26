@@ -12,17 +12,61 @@ import {
   Trash2,
   FileArchive,
 } from "lucide-preact"
-import { fromZip } from "./imports"
+import { fromZip, isCompoundZip } from "./imports"
 import { request } from "./vault"
 
 type Entry = { file: string; text: string }
 type Backup = { format: string; entries: Entry[] }
-type Plan = { files: string[]; skipped: string[]; replace: number; token: string }
-type Selection = { entries: Entry[]; format?: string; restore: boolean; overwrite: boolean }
+type Plan = {
+  files: string[]
+  skipped: string[]
+  replace: number
+  token: string
+  attachments?: string[]
+  reused?: number
+}
+type Selection =
+  | { entries: Entry[]; format?: string; restore: boolean; overwrite: boolean }
+  | { archive: File; restore: true }
+
+async function transfer(selection: Selection, confirm?: string) {
+  if (!("archive" in selection)) return request<Plan>("transfer", { ...selection, confirm })
+  const headers = new Headers({ "Content-Type": "application/zip" })
+  if (confirm) headers.set("X-Compound-Confirm", confirm)
+  const response = await fetch("/_compound/vault", {
+    method: "POST",
+    headers,
+    body: selection.archive,
+  })
+  if (!response.ok) throw new Error(await response.text())
+  return (await response.json()) as Plan
+}
 type Props = { trash: () => void; start: string; examples: number; done: () => void }
 
-function count(n: number) {
-  return n + " note" + (n === 1 ? "" : "s")
+function count(n: number, noun = "note") {
+  return n + " " + noun + (n === 1 ? "" : "s")
+}
+
+function FileList({
+  title,
+  files,
+  open = false,
+}: {
+  title: string
+  files: string[]
+  open?: boolean
+}) {
+  if (!files.length) return null
+  return (
+    <details open={open}>
+      <summary>{title}</summary>
+      <ul tabIndex={0} aria-label={title}>
+        {files.map((file) => (
+          <li>{file}</li>
+        ))}
+      </ul>
+    </details>
+  )
 }
 
 export function Notebook({ trash, start, examples, done }: Props) {
@@ -57,21 +101,30 @@ export function Notebook({ trash, start, examples, done }: Props) {
   async function preview(data: Selection) {
     setPlan(undefined)
     setSelection(data)
-    setPlan(await request<Plan>("transfer", data))
+    setPlan(await transfer(data))
   }
   function select(input: HTMLInputElement, restore = false) {
     const files = Array.from(input.files ?? [])
     input.value = ""
     if (!files.length) return
     run(async () => {
-      if (restore) {
-        const file = files[0]
+      const file = files[0]
+      if (input === zip.current || (restore && /\.zip$/i.test(file.name))) {
+        if (restore || (await isCompoundZip(file))) {
+          if (file.size > 144 * 1024 * 1024) throw new Error("Choose a Compound ZIP under 144 MB.")
+          await preview({ archive: file, restore: true })
+        } else {
+          if (file.size > 32 * 1024 * 1024) throw new Error("Choose a ZIP under 32 MB.")
+          const entries = fromZip(new Uint8Array(await file.arrayBuffer()))
+          await preview({ entries, restore: false, overwrite: false })
+        }
+      } else if (restore) {
         if (file.size > 32 * 1024 * 1024) throw new Error("Choose a backup under 32 MB.")
         let data: Backup
         try {
           data = JSON.parse(await file.text())
         } catch {
-          throw new Error("Choose a Compound backup (.json).")
+          throw new Error("Choose a Compound ZIP export or JSON backup.")
         }
         await preview({ entries: data?.entries, format: data?.format, restore, overwrite: false })
       } else {
@@ -169,7 +222,9 @@ export function Notebook({ trash, start, examples, done }: Props) {
           Import & backup
         </button>
       )}
-      <h2 id="dialog-title">{titles[page]}</h2>
+      <h2 id="dialog-title">
+        {selection && "archive" in selection ? "Restore from ZIP" : titles[page]}
+      </h2>
       <fieldset disabled={busy}>
         {page === "tools" && (
           <>
@@ -191,7 +246,7 @@ export function Notebook({ trash, start, examples, done }: Props) {
               "Save your Markdown notes as one JSON file.",
               download,
             )}
-            {option(<RotateCcw />, "Restore notes", "Review a backup before restoring it.", () =>
+            {option(<RotateCcw />, "Restore notes", "Preview a Compound ZIP or JSON backup.", () =>
               go("restore"),
             )}
             {option(
@@ -215,10 +270,7 @@ export function Notebook({ trash, start, examples, done }: Props) {
                 "Move untouched examples out of the notebook.",
                 () => go("fresh"),
               )}
-            <p>
-              Restore notes uses JSON backups. Copy your entire notes folder for private files,
-              templates and other media.
-            </p>
+            <p>Copy your entire notes folder for private files, templates and other media.</p>
           </>
         )}
         {page === "archive" && (
@@ -265,30 +317,20 @@ export function Notebook({ trash, start, examples, done }: Props) {
             {page === "import" ? (
               <>
                 <p>
-                  Compound copies .md files into <code>notes/</code> and keeps subfolders. Existing
-                  notes stay unchanged. Private, hidden and template folders are skipped.
+                  Compound ZIPs keep their folders and linked attachments. Other imports go into{" "}
+                  <code>notes/</code>. Existing notes stay unchanged.
                 </p>
                 <input
                   type="file"
                   hidden
                   ref={zip}
                   accept=".zip"
-                  onChange={(e) => {
-                    const file = e.currentTarget.files?.[0]
-                    e.currentTarget.value = ""
-                    if (file)
-                      run(async () => {
-                        if (file.size > 32 * 1024 * 1024)
-                          throw new Error("Choose a ZIP under 32 MB.")
-                        const entries = fromZip(new Uint8Array(await file.arrayBuffer()))
-                        await preview({ entries, restore: false, overwrite: false })
-                      })
-                  }}
+                  onChange={(e) => select(e.currentTarget)}
                 />
                 {option(
                   <FileArchive />,
                   "Import ZIP",
-                  "Choose Notion’s Markdown & CSV export or an Obsidian ZIP. Markdown only.",
+                  "Compound exports or Markdown from Notion and Obsidian.",
                   () => zip.current?.click(),
                 )}
                 <input
@@ -322,14 +364,14 @@ export function Notebook({ trash, start, examples, done }: Props) {
             ) : (
               <>
                 <p>
-                  Choose a Compound JSON backup. You’ll see which notes can be restored before
-                  anything changes.
+                  Choose a Compound ZIP for notes and attachments or a JSON backup for notes only.
+                  You’ll review the files before anything changes.
                 </p>
                 <input
                   hidden
                   ref={backup}
                   type="file"
-                  accept=".json"
+                  accept=".json,.zip"
                   onChange={(e) => select(e.currentTarget, true)}
                 />
                 <button class="primary" onClick={() => backup.current?.click()}>
@@ -341,7 +383,14 @@ export function Notebook({ trash, start, examples, done }: Props) {
         )}
         {selection && (
           <>
-            {selection.restore && (
+            {"archive" in selection && (
+              <p>
+                <strong>{selection.archive.name}</strong>
+                <br />
+                Notes keep their folders. Existing files stay unchanged.
+              </p>
+            )}
+            {selection.restore && "entries" in selection && (
               <label class="replace">
                 <input
                   type="checkbox"
@@ -356,39 +405,43 @@ export function Notebook({ trash, start, examples, done }: Props) {
             )}
             {plan && (
               <>
-                <p>
-                  <strong>{count(plan.files.length)} selected</strong> · {plan.skipped.length}{" "}
-                  skipped
-                </p>
+                {!plan.files.length && (
+                  <p>
+                    {selection.restore ? "No new notes to restore." : "No new notes to import."}
+                  </p>
+                )}
                 {!!plan.replace && (
                   <p>
                     {count(plan.replace)} will be replaced. A safety copy goes to{" "}
                     <code>.compound/recovery/</code> first.
                   </p>
                 )}
-                {!!plan.files.length && (
-                  <ul>
-                    {plan.files.map((file) => (
-                      <li>{file}</li>
-                    ))}
-                  </ul>
-                )}
-                {!!plan.skipped.length && (
-                  <details>
-                    <summary>Skipped duplicate, reserved or hidden notes</summary>
-                    <ul>
-                      {plan.skipped.map((file) => (
-                        <li>{file}</li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
+                <div class="transfer-files">
+                  <FileList
+                    title={count(plan.files.length) + " selected"}
+                    files={plan.files}
+                    open
+                  />
+                  {plan.attachments && (
+                    <FileList
+                      title={count(plan.attachments.length, "attachment") + " to add"}
+                      files={plan.attachments}
+                    />
+                  )}
+                  {!!plan.reused && (
+                    <p>{count(plan.reused, "matching attachment")} already here.</p>
+                  )}
+                  <FileList title={count(plan.skipped.length) + " skipped"} files={plan.skipped} />
+                  {!!plan.skipped.length && (
+                    <p>Skipped notes are duplicates, reserved or hidden.</p>
+                  )}
+                </div>
                 {!!plan.files.length && (
                   <button
                     class="primary"
                     onClick={() =>
                       run(async () => {
-                        await request("transfer", { ...selection, confirm: plan.token })
+                        await transfer(selection, plan.token)
                         done()
                       })
                     }

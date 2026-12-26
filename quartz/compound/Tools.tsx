@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks"
 import { ArrowRight, FileText, Search, Trash2, Command, RotateCcw } from "lucide-preact"
-import { matches, type Note } from "./library"
+import { SearchText } from "./SearchText"
+import { matches, searchNotes, type Note } from "./library"
 import { read, remember, request } from "./vault"
 
 export function Palette({
@@ -22,16 +23,20 @@ export function Palette({
     .filter(([name]) =>
       name.toLowerCase().includes(term.trim().replace(/^>/, "").trim().toLowerCase()),
     )
-    .map(([label, run]) => ({ label, run, hint: "Action" }))
+    .map(([label, run]) => ({ label, run, hint: "Action", hit: undefined }))
   const results = term.startsWith(">")
     ? []
-    : matches(notes, term)
+    : searchNotes(notes, term)
         .slice(0, 10)
-        .map((n) => ({
-          label: n.title,
-          hint: n.filePath!,
-          run: () => location.assign(url + n.slug),
-        }))
+        .map((hit) => {
+          const n = hit.note
+          return {
+            hit,
+            label: n.title,
+            hint: n.filePath!,
+            run: () => location.assign(url + n.slug),
+          }
+        })
   const options = term.trim() ? [...results, ...tasks] : [...results.slice(0, 3), ...tasks]
   useEffect(() => {
     document.getElementById("result-" + position)?.scrollIntoView({ block: "nearest" })
@@ -66,12 +71,21 @@ export function Palette({
           }}
         />
       </label>
+      {term.trim() && options[position]?.hit && (
+        <div role="region" class="match-preview" aria-label="Note preview">
+          <SearchText
+            text={options[position].hit!.note.content}
+            terms={options[position].hit!.terms}
+            excerpt
+          />
+        </div>
+      )}
       <div id="choices" class="choice-list" role="listbox">
-        {options.map(({ label, run, hint }, i) => (
+        {options.map(({ label, run, hint, hit }, i) => (
           <button id={"result-" + i} role="option" aria-selected={position === i} onClick={run}>
             {hint === "Action" ? <Command /> : <FileText />}
             <span>
-              {label}
+              <SearchText text={label} terms={hit?.terms ?? []} />
               <small>{hint}</small>
             </span>
             <ArrowRight />

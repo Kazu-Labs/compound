@@ -53,7 +53,7 @@ export function Highlights({ notes, id, stars, today, open }: Props & { open: Op
         <button onClick={() => open("discover")}>
           <History />
           <span>
-            <strong>Rediscover</strong> · {suggestion}
+            <strong>Worth revisiting</strong> · {suggestion}
           </span>
           <ArrowRight />
         </button>

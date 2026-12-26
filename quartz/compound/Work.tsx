@@ -1,7 +1,7 @@
-import { useEffect, useState } from "preact/hooks"
-import { ArrowRight, Check, Layers } from "lucide-preact"
+import { useMemo, useState } from "preact/hooks"
+import { ArrowRight, Layers } from "lucide-preact"
 import { matches, type Note } from "./library"
-import { request } from "./vault"
+import { Tasks } from "./Tasks"
 import {
   historyFor,
   projectNotes,
@@ -13,114 +13,6 @@ import {
 } from "./reflect"
 
 type Props = { notes: Note[]; url: string }
-type Task = { file: string; task: string; offset: number; revision: string }
-export function Tasks({ notes, url, embedded = false }: Props & { embedded?: boolean }) {
-  const [items, set] = useState<Task[]>([])
-  const [query, search] = useState("")
-  const [limit, more] = useState(40)
-  const [message, warn] = useState("Reading checklists…")
-  const [busy, wait] = useState(false)
-
-  const [lastTask, setLastTask] = useState<{ before: Task[]; undo: object }>()
-  async function undoTask() {
-    if (!lastTask || busy) return
-    wait(true)
-    try {
-      await request("recover", lastTask.undo, true)
-      set(lastTask.before)
-      setLastTask(undefined)
-      warn("")
-    } catch (e) {
-      warn((e as Error).message)
-    } finally {
-      wait(false)
-    }
-  }
-  const files = new Map(notes.map((n) => [n.filePath, n]))
-  useEffect(() => {
-    let alive = true
-    request<Task[]>("taskList", { files: [...files.keys()] })
-      .then((list) => {
-        if (alive) {
-          set(list)
-          warn(list.length ? "" : "No open tasks. Add a checklist to any note.")
-        }
-      })
-      .catch((e) => {
-        if (alive) warn(e.message)
-      })
-      .finally(() => {
-        if (alive) wait(false)
-      })
-    return () => {
-      alive = false
-    }
-  }, [notes])
-  async function complete(task: Task) {
-    wait(true)
-    try {
-      const { revision, undo } = await request<{ revision: string; undo: object }>("complete", task)
-      setLastTask({ before: items, undo })
-      // Only a single space changed to an x. Other task offsets remain stable.
-      const remaining = items
-        .filter((t) => t !== task)
-        .map((t) => (t.file === task.file ? { ...t, revision } : t))
-      set(remaining)
-      warn(remaining.length ? "" : "All tasks complete.")
-    } catch (e) {
-      warn((e as Error).message)
-    } finally {
-      wait(false)
-    }
-  }
-  const results = items.filter((t) =>
-    (t.task + " " + files.get(t.file)?.title).toLowerCase().includes(query.toLowerCase()),
-  )
-  return (
-    <section class="task-list">
-      {embedded ? <h3>Open tasks</h3> : <h2 id="dialog-title">Tasks</h2>}
-      {(items.length > 5 || query) && (
-        <input
-          type="text"
-          aria-label="Filter tasks"
-          placeholder="Filter by task or note…"
-          value={query}
-          onInput={(e) => search(e.currentTarget.value)}
-        />
-      )}
-      {lastTask && (
-        <div class="inline-undo" role="status">
-          Task completed
-          <button disabled={busy} onClick={undoTask}>
-            Undo task
-          </button>
-        </div>
-      )}
-      {message && <p role="status">{message}</p>}
-      {!message && !results.length && <p>No matching tasks.</p>}
-      {results.slice(0, limit).map((task) => (
-        <div class="task-line" key={task.file + task.offset}>
-          <button
-            aria-label={"Complete " + task.task}
-            disabled={busy}
-            onClick={() => complete(task)}
-          >
-            <Check />
-          </button>
-          <div>
-            {task.task}
-            <a href={url + files.get(task.file)?.slug}>{files.get(task.file)?.title}</a>
-          </div>
-        </div>
-      ))}
-      {results.length > limit && (
-        <button class="subtle" onClick={() => more(limit + 40)}>
-          More tasks
-        </button>
-      )}
-    </section>
-  )
-}
 
 function List({
   notes,
@@ -200,8 +92,8 @@ export function Project({
   local,
   combine,
 }: Props & { project: Note; local: boolean; combine: (items: Note[]) => void }) {
-  const connected = projectNotes(project, notes)
-  const all = [project, ...connected]
+  const all = useMemo(() => [project, ...projectNotes(project, notes)], [project, notes])
+  const connected = all.slice(1)
   const decisions = all.flatMap((n) =>
     sentences(n)
       .filter((s) => /\b(decided|decision|agreed|chose|approved)\b/i.test(s))
@@ -217,7 +109,7 @@ export function Project({
           Combine notes
         </button>
       )}
-      {local && <Tasks notes={all} url={url} embedded />}
+      {local && <Tasks notes={all} url={url} project={project} />}
       <h3>Decisions</h3>
       {decisions.slice(0, 20).map(({ n, s }) => (
         <p>

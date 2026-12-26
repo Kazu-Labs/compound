@@ -1,4 +1,10 @@
-export type VaultInfo = { id: string; examples: number; backupWarning?: string; external?: boolean }
+export type VaultInfo = {
+  lastBackup?: number
+  id: string
+  examples: number
+  backupWarning?: string
+  external?: boolean
+}
 export type Fields = {
   title: string
   body: string

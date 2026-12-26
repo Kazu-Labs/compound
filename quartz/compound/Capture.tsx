@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks"
-import { Paperclip, ArrowUpRight, Undo2 } from "lucide-preact"
+import { Paperclip, ArrowUpRight, Undo2, ListChecks } from "lucide-preact"
 import { request, remember, read, lastChange, type Fields } from "./vault"
 import { collections } from "../../scripts/note.mjs"
 import { label, type Note } from "./library"
@@ -42,22 +42,26 @@ export function Capture({
   id,
   today,
   standalone = false,
+  inline = false,
   clip,
   done,
 }: {
   id: string
   today: string
   standalone?: boolean
+  inline?: boolean
   clip?: Clip
   done: () => void
 }) {
   const key = "compound.quick." + id
   const [text, change] = useState(() => clip?.text ?? read(key) ?? "")
+  const [task, setTask] = useState(() => !clip && !!text && read(key + ".task") === "yes")
   const [busy, wait] = useState(false)
   const [message, warn] = useState("")
   const picker = useRef<HTMLInputElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
+    if (inline) return
     field.current?.focus()
     if (!standalone) return
     function close(e: KeyboardEvent) {
@@ -68,9 +72,19 @@ export function Capture({
   }, [])
   function update(value: string) {
     change(value)
+    if (!clip && !text.startsWith("- [ ] ") && value.startsWith("- [ ] ")) toggleTask(true)
     warn(clip || remember(key, value || undefined) ? "" : "Draft storage unavailable.")
   }
+  function toggleTask(value: boolean) {
+    setTask(value)
+    remember(key + ".task", value ? "yes" : undefined)
+    field.current?.focus()
+  }
   async function attach(files: File[]) {
+    if (task) {
+      warn("Switch off Task to attach a file.")
+      return
+    }
     if (busy) return
     wait(true)
     let value = text
@@ -99,13 +113,29 @@ export function Capture({
     if (busy || !text.trim()) return
     wait(true)
     try {
-      await request("capture", {
-        body: text,
-        date: today,
-        title: clip?.title,
-        source: clip?.source,
-      })
-      if (!clip) remember(key)
+      if (task)
+        await request("addTask", {
+          task: text.trim().replace(/^- \[ \] /, ""),
+          date: today,
+          due: /📅 \d{4}-\d\d-\d\d$/.test(text.trim()) ? "" : today,
+        })
+      else
+        await request("capture", {
+          body: text,
+          date: today,
+          title: clip?.title,
+          source: clip?.source,
+        })
+      if (!clip) {
+        remember(key)
+        remember(key + ".task")
+      }
+      if (inline) {
+        change("")
+        setTask(false)
+        wait(false)
+        field.current?.blur()
+      }
       if (standalone) window.close()
       else done()
     } catch (e) {
@@ -114,8 +144,8 @@ export function Capture({
     }
   }
   return (
-    <section class={standalone ? "quick capture" : "capture"}>
-      <h2 id="dialog-title">{clip ? "Save web clip" : "Quick capture"}</h2>
+    <section class={inline ? "home-capture capture" : standalone ? "quick capture" : "capture"}>
+      {!inline && <h2 id="dialog-title">{clip ? "Save web clip" : "Quick capture"}</h2>}
       {clip && (
         <p class="clip-source">
           {clip.title} · {new URL(clip.source).hostname}
@@ -126,8 +156,14 @@ export function Capture({
           ref={field}
           disabled={busy}
           aria-label="Quick thought"
-          placeholder="Type a thought, paste a link or drop a screenshot…"
-          rows={5}
+          placeholder={
+            task
+              ? "What needs doing today?"
+              : inline
+                ? "What’s on your mind?"
+                : "Type a thought, paste a link or drop a screenshot…"
+          }
+          rows={inline ? 2 : 5}
           value={text}
           onInput={(e) => update(e.currentTarget.value)}
           onPaste={(e) => {
@@ -144,7 +180,7 @@ export function Capture({
             }
           }}
           onKeyDown={(e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.isComposing) {
+            if ((task || e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.isComposing) {
               e.preventDefault()
               e.currentTarget.form?.requestSubmit()
             }
@@ -166,16 +202,30 @@ export function Capture({
           <button
             type="button"
             class="icon"
-            disabled={busy}
+            disabled={busy || task}
             aria-label="Attach image or PDF"
             title="Attach image or PDF"
             onClick={() => picker.current?.click()}
           >
             <Paperclip />
           </button>
-          <small>{standalone ? "Esc to close" : "Organize later"}</small>
+          {!clip && (
+            <button
+              class="task-toggle"
+              type="button"
+              aria-pressed={task}
+              disabled={busy}
+              onClick={() => toggleTask(!task)}
+            >
+              <ListChecks />
+              Task
+            </button>
+          )}
+          {!inline && (
+            <small>{standalone ? "Esc to close" : task ? "Daily note" : "Organize later"}</small>
+          )}
           <button type="submit" class="primary" disabled={busy || !text.trim()}>
-            Save to Inbox
+            {task ? "Add task" : "Save to Inbox"}
             <ArrowUpRight />
           </button>
         </div>

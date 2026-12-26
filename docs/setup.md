@@ -72,8 +72,10 @@ Markdown can include HTML and remote images.
 
 Filenames must be unique across collections. Duplicate names, reserved index pages and hidden
 notes are skipped. Review the skipped list and rename conflicting files before retrying.
-Check links after importing, especially paths to attachments. Each import or restore request is
-limited to 32 MiB including JSON formatting. Split large imports into batches.
+Check links after importing, especially paths to attachments. Markdown imports and JSON restores
+are limited to 32 MiB including JSON formatting. Split large imports into batches.
+In the development build, [Compound ZIPs](development.md#take-your-files-with-you) also
+carry linked images and PDFs and have a separate 128 MiB limit before compression.
 
 **Back up and restore.** Choose **Download backup** for a portable JSON copy of your visible
 Markdown notes, including their paths and YAML metadata. Store it somewhere safe. This file

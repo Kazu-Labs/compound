@@ -283,3 +283,111 @@ test("the unified task list goes beyond the weekly digest limit", async (t) => {
   assert.equal((await run("taskList")).length, 43)
   assert.equal((await run("tasks", { files: [file] })).length, 20)
 })
+
+test("quick tasks create a daily note, append to it and undo without losing an entry", async (t) => {
+  const { run, get } = await setup(t)
+  const first = await run("addTask", { task: "Review [[plan]]", date, due: "2028-02-29" })
+  assert.equal(first.file, "daily/" + date + ".md")
+  const original = await get(first.file)
+  assert.match(original, /\n- \[ \] Review \[\[plan\]\] 📅 2028-02-29\n$/)
+  assert.equal(first.items[0].task, "Review [[plan]]")
+  assert.equal(first.items[0].due, "2028-02-29")
+  const second = await run("addTask", { task: "Email the team", date })
+  assert.equal(await get(first.file), original + "- [ ] Email the team\n")
+  assert.equal(second.items.length, 2)
+  await assert.rejects(run(first.undo.action, first.undo), /changed/)
+  await run(second.undo.action, second.undo)
+  assert.equal(await get(first.file), original)
+  await run(first.undo.action, first.undo)
+  await assert.rejects(get(first.file), { code: "ENOENT" })
+})
+
+test("adding a project task preserves Markdown and rejects unsupported destinations", async (t) => {
+  const { run, put, get } = await setup(t)
+  const project = "projects/Plans/my-plan.md"
+  const raw = "---\r\ntitle: Plan # leave this alone\r\n---\r\n\r\nAn idea."
+  const task = "Finalize draft"
+  await put(project, raw)
+  const result = await run("addTask", { project, task, date })
+  assert.equal(await get(project), raw + "\r\n- [ ] Finalize draft\r\n")
+  await run(result.undo.action, result.undo)
+  assert.equal(await get(project), raw)
+  await put("projects/hidden.md", "---\nunlisted: true\n---\nhidden")
+  await put("projects/code.md", "~~~md\n- [ ] Example")
+  await put(file, "leave this alone")
+  for (const target of [
+    file,
+    "projects/hidden.md",
+    "projects/code.md",
+    "projects/../notes/idea.md",
+    "projects/missing.md",
+  ])
+    await assert.rejects(run("addTask", { project: target, task, date }))
+  for (const bad of [
+    { task: " " },
+    { task: "Two\nlines" },
+    { date: "2025-02-29" },
+    { due: "2026-02-30" },
+    { due: 123 },
+  ])
+    await assert.rejects(run("addTask", { task, date, ...bad }))
+  assert.equal(await get(file), "leave this alone")
+  assert.equal(await get("projects/code.md"), "~~~md\n- [ ] Example")
+})
+
+test("rescheduling preserves CRLF, whitespace and surrounding text, and refreshes later offsets", async (t) => {
+  const { run, put, get } = await setup(t)
+  const raw =
+    "---\r\ntitle: Agenda\r\n---\r\n\r\n  1. [ ] Call 📞 about 2026-02-05  \r\n* [ ] Next 📅 2026-05-01\r\n"
+  await put(file, raw)
+  const [first, next] = await run("taskList")
+  assert.equal(first.due, "")
+  assert.equal(next.due, "2026-05-01")
+  await assert.rejects(run("schedule", { ...first, due: "2026-13-01" }))
+  const { items } = await run("schedule", { ...first, due: date })
+  const scheduled = raw.replace("2026-02-05", "2026-02-05 📅 " + date)
+  assert.equal(await get(file), scheduled)
+  await assert.rejects(run("complete", next), /changed/)
+  const done = await run("complete", items[1])
+  assert.equal(await get(file), scheduled.replace("[ ] Next", "[x] Next"))
+  await run(done.undo.action, done.undo)
+  const moved = await run("schedule", { ...items[0], due: "2027-01-01" })
+  assert.equal(await get(file), scheduled.replace(date, "2027-01-01"))
+  await run("schedule", { ...moved.items[0], due: "" })
+  assert.equal(await get(file), raw)
+  await put(file, raw + "External edit")
+  await assert.rejects(run("schedule", { ...first, due: date }), /changed/)
+  assert.equal(await get(file), raw + "External edit")
+})
+
+test("dates in prose, invalid calendar markers and fenced checklists are not deadlines", async (t) => {
+  const { run, put } = await setup(t)
+  await put(
+    file,
+    "- [ ] Read 📅 2026-04-05 later\n- [ ] Check 📅 2026-02-29\n~~~md\n- [ ] Example 📅 2026-04-05\n~~~\n+ [ ] Write 📅 2026-04-05\n",
+  )
+  assert.deepEqual(
+    (await run("taskList")).map((t) => [t.task, t.due]),
+    [
+      ["Read 📅 2026-04-05 later", ""],
+      ["Check 📅 2026-02-29", ""],
+      ["Write", "2026-04-05"],
+    ],
+  )
+  assert.equal((await run("tasks", { files: [file] })).at(-1).task, "Write 📅 2026-04-05")
+})
+
+test("storage status is read-only and manual snapshots can repeat on the same day", async (t) => {
+  const { run, put, root } = await setup(t)
+  assert.equal((await run("storage")).copies, 0)
+  await assert.rejects(run("backupNow"), /Add a note/)
+  await put(file, "First version")
+  const first = await run("backupNow")
+  assert.equal(first.copies, 1)
+  assert.ok(first.last > 0)
+  assert.equal(path.basename(first.location), path.basename(root))
+  await put(file, "Second version")
+  const second = await run("backupNow")
+  assert.equal(second.copies, 2)
+  assert.deepEqual(await run("storage"), second)
+})

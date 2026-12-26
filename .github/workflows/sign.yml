@@ -1,0 +1,63 @@
+name: Sign desktop installers
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    environment: ${{ matrix.environment }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            environment: macos-signing
+          - os: macos-15-intel
+            environment: macos-signing
+          - os: windows-latest
+            environment: windows-signing
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ".node-version"
+      - run: npm ci
+      - run: npm run prepare:engine
+      - name: Sign and verify macOS packages
+        if: runner.os == 'macOS'
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npm run package:signed
+      - name: Sign and verify Windows packages
+        if: runner.os == 'Windows'
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: npm run package:signed
+      - run: npm run smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Signed-Compound-${{ matrix.os }}
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            desktop/dist/Compound-*.dmg
+            desktop/dist/Compound-*.zip
+            desktop/dist/Compound-*.exe
+            desktop/dist/*.blockmap
+            desktop/dist/*.yml

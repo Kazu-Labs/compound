@@ -1,6 +1,6 @@
 // Keep update transport entirely in the desktop main process. Preview builds
 // can run offline and no note data is passed to the GitHub provider.
-function updates(updater, notify, schedule = setInterval) {
+function updates(updater, notify, schedule = setInterval, ready) {
   updater.allowPrerelease = false
   updater.allowDowngrade = false
   updater.autoDownload = true
@@ -21,10 +21,12 @@ function updates(updater, notify, schedule = setInterval) {
   })
   updater.on("update-downloaded", () => {
     downloaded = true
+    if (ready) return ready()
     notify("An update is ready. It will install when you quit Compound.")
   })
   async function check(interactive = false) {
     if (downloaded) {
+      if (interactive && ready) return ready()
       if (interactive) notify("Quit and reopen Compound to finish updating.")
       return
     }

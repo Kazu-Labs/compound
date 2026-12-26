@@ -57,3 +57,22 @@ test("Enter opens a matching title ahead of newer mentions, with stable order fo
     ["c", "b", "d", "a"],
   )
 })
+
+test("literal search ranks above synonyms, and typo correction never changes filters or quotes", () => {
+  const items = [
+    { ...entry("a"), title: "Reading list" },
+    { ...entry("b"), content: "Book of poems" },
+  ]
+  assert.deepEqual(
+    matches(items, "book").map((n) => n.slug),
+    ["b", "a"],
+  )
+  assert.deepEqual(matches(items, "readign"), [items[0]])
+  assert.deepEqual(matches(items, "readng"), [items[0]])
+  assert.deepEqual(matches(items, '"readign"'), [])
+  assert.deepEqual(matches(items, '"book of"'), [items[1]])
+  assert.deepEqual(matches(items, '"book poems"'), [])
+  assert.deepEqual(matches(items, '"book"'), [items[1]])
+  assert.deepEqual(matches(notes, "in:ntoes #strategy"), [])
+  assert.deepEqual(matches(notes, "#stratgey"), [])
+})

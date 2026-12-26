@@ -186,8 +186,21 @@ async function run() {
     throw new Error("Desktop capture was not saved.")
   }
   const eligible = app.isPackaged && (process.platform !== "linux" || process.env.APPIMAGE)
-  const check = eligible
-    ? updates(require("electron-updater").autoUpdater, notify)
+  const updater = eligible ? require("electron-updater").autoUpdater : null
+  async function offerRestart() {
+    const { response } = await dialog.showMessageBox({
+      type: "info",
+      title: "Compound",
+      message: "An update is ready",
+      detail: "Compound will update when you quit. Save any open work before restarting.",
+      buttons: ["When I quit", "Restart now"],
+      defaultId: 0,
+      cancelId: 0,
+    })
+    if (response === 1) updater.quitAndInstall()
+  }
+  const check = updater
+    ? updates(updater, notify, setInterval, () => offerRestart().catch(fail))
     : () => notify("Install a newer package to update this build.")
   const menu = [
     {

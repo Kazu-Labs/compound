@@ -1,7 +1,7 @@
 import { highlight } from "./reflect"
 import { Editor } from "./Editor"
 import type { EditorView } from "@codemirror/view"
-import { suggestions, cite } from "./insights"
+import { organize, suggestions, cite } from "./insights"
 import { localDay } from "./discovery"
 import {
   Bold,
@@ -13,6 +13,9 @@ import {
   Paperclip,
   Code,
   FilePlus2,
+  Maximize2,
+  Minimize2,
+  X,
 } from "lucide-preact"
 import { formatSelection, type Mark } from "./format"
 import { collections, prepareNote } from "../../scripts/note.mjs"
@@ -56,6 +59,19 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
   const [active, setActive] = useState(0)
   const editor = useRef<EditorView | null>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const [focus, setFocus] = useState(false)
+  const [dismissed, dismiss] = useState<string[]>([])
+  useEffect(() => {
+    const dialog = title.current?.closest("dialog")
+    if (!dialog || !focus) return
+    const exit = (e: Event) => {
+      e.preventDefault()
+      setFocus(false)
+    }
+    dialog.addEventListener("cancel", exit)
+    editor.current?.focus()
+    return () => dialog.removeEventListener("cancel", exit)
+  }, [focus])
   const [raw, setRaw] = useState(false)
   const [auto, setAuto] = useState("")
   const [saving, setSaving] = useState(false)
@@ -70,7 +86,14 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
     )
     return () => clearTimeout(timer)
   }, [fields, notes, file])
-  const resurfaced = related.find(
+  const visible = related.filter(({ note }) => !dismissed.includes(note.slug))
+  const proposed = organize(
+    (fields?.title ?? "") + " " + (fields?.body ?? "").slice(0, 1600),
+    visible.map((r) => r.note),
+    fields?.tags ?? "",
+  )
+  const folder = !file && proposed.collection !== fields?.collection && proposed.collection
+  const resurfaced = visible.find(
     ({ note }) =>
       note.date &&
       note.date.slice(0, 10) < new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10),
@@ -314,6 +337,7 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
 
   return (
     <form
+      class={focus ? "focus-writing" : ""}
       onSubmit={submit}
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.isComposing) {
@@ -323,6 +347,17 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
       }}
     >
       <h2 id="dialog-title">{file ? "Edit note" : "New note"}</h2>
+      {fields && (
+        <button
+          class="icon focus-write"
+          type="button"
+          title={focus ? "Exit writing focus" : "Focus writing"}
+          aria-label={focus ? "Exit writing focus" : "Focus writing"}
+          onClick={() => setFocus(!focus)}
+        >
+          {focus ? <Minimize2 /> : <Maximize2 />}
+        </button>
+      )}
       {!file && fields && !fields.body && (
         <div class="template-picks">
           {Object.entries(templates).map(([label, body]) => (
@@ -418,16 +453,28 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
                 }}
               />
             </div>
-            {!choices.length && !!related.length && (
+            {!focus && !choices.length && !!visible.length && (
               <>
                 {resurfaced && (
                   <div class="memory">
-                    <b>From {resurfaced.title}</b> {highlight(resurfaced).slice(0, 145)}
+                    <details>
+                      <summary>From {resurfaced.title}</summary>
+                      <p>{resurfaced.content.slice(0, 1200)}</p>
+                    </details>
+                    <span>{highlight(resurfaced).slice(0, 145)}</span>
+                    <button
+                      type="button"
+                      class="icon"
+                      aria-label="Dismiss this suggestion"
+                      onClick={() => dismiss([...dismissed, resurfaced.slug])}
+                    >
+                      <X />
+                    </button>
                   </div>
                 )}
                 <div class="writing-links">
                   <span>Link to</span>
-                  {related.map(({ note, hit }) => (
+                  {visible.map(({ note, hit }) => (
                     <button
                       type="button"
                       title={hit ? "Link this mention" : "Insert a link"}
@@ -471,7 +518,27 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
                 ))}
               </div>
             )}
-            <div class={file ? "" : "fields"}>
+            {!focus && !choices.length && (folder || !!proposed.tags.length) && (
+              <div class="writing-links">
+                <span>Suggested</span>
+                {folder && (
+                  <button type="button" onClick={() => change({ collection: folder })}>
+                    File in {folder}
+                  </button>
+                )}
+                {proposed.tags.map((tag) => (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      change({ tags: [fields.tags.trim(), tag].filter(Boolean).join(", ") })
+                    }
+                  >
+                    + #{tag}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div class={file ? "metadata" : "metadata fields"}>
               {!file && (
                 <label>
                   Collection
@@ -521,22 +588,24 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
           )}
           <div class="commit-note">
             <p role="status">
-              {stale
-                ? "The file changed since this draft. Copy your edits, then discard the draft to see the latest version."
-                : message ||
-                  (file
-                    ? saving
-                      ? "Saving…"
-                      : auto === "conflict"
-                        ? "Automatic save paused. Review your draft."
-                        : draft === "Draft restored"
-                          ? "Review before saving."
-                          : draft
-                            ? "Changes save automatically."
-                            : auto || "Changes save automatically."
-                    : local
-                      ? "Type [[ to link a note."
-                      : "Download a Markdown file to add to your local vault.")}
+              {focus && !message && !stale && !file
+                ? (fields.body.trim().match(/\S+/g)?.length ?? 0) + " words"
+                : stale
+                  ? "The file changed since this draft. Copy your edits, then discard the draft to see the latest version."
+                  : message ||
+                    (file
+                      ? saving
+                        ? "Saving…"
+                        : auto === "conflict"
+                          ? "Automatic save paused. Review your draft."
+                          : draft === "Draft restored"
+                            ? "Review before saving."
+                            : draft
+                              ? "Changes save automatically."
+                              : auto || "Changes save automatically."
+                      : local
+                        ? "Type [[ to link a note."
+                        : "Download a Markdown file to add to your local vault.")}
             </p>
             <button class="primary" disabled={busy || saving || saved || stale}>
               {saved

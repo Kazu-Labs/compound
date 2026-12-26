@@ -1,4 +1,4 @@
-import { captureText, unfinished } from "./workflows.mjs"
+import { calendarDay, captureText, dueSuffix, unfinished } from "./workflows.mjs"
 import { createHash, randomUUID } from "node:crypto"
 import { readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
@@ -186,8 +186,8 @@ function hidden(meta) {
   return meta.draft || meta.unlisted || meta.encrypted || meta.password
 }
 
-async function transfer(root, files, input) {
-  const { entries, restore, overwrite, confirm } = input
+async function planTransfer(root, files, input) {
+  const { entries, restore, overwrite } = input
   if (!Array.isArray(entries) || !entries.length || (restore && input.format !== format))
     throw new VaultError("Select Markdown files or a Compound backup.")
   const taken = new Set(files.map(noteKey))
@@ -240,8 +240,20 @@ async function transfer(root, files, input) {
     replace: originals.length,
     token,
   }
-  if (!confirm) return preview
-  if (confirm !== token) throw new VaultError("Your notebook changed. Review the files again.", 409)
+  return { changes, originals, preview }
+}
+
+// ZIP restores can only add new notes. Keep the same path, alias and visibility
+// checks as JSON restores without exposing an overwrite option.
+export function planAdditions(root, entries) {
+  return planTransfer(root, inventory(root), { entries, format, restore: true })
+}
+
+async function transfer(root, files, input) {
+  const { changes, originals, preview } = await planTransfer(root, files, input)
+  if (!input.confirm) return preview
+  if (input.confirm !== preview.token)
+    throw new VaultError("Your notebook changed. Review the files again.", 409)
   if (originals.length) await recovery(root, originals)
   for (const { file, text, revision } of changes) {
     if (revision) await replace(root, file, text, revision)
@@ -253,15 +265,91 @@ async function transfer(root, files, input) {
   return preview
 }
 
+function taskRows(file, text, revision = hash(text)) {
+  return unfinished(text).map(({ task, offset, due }) => ({ file, task, offset, revision, due }))
+}
+
+function checkDue(due) {
+  if (due !== "" && !calendarDay(due)) throw new VaultError("Choose a valid due date.")
+}
+
+async function addTask(root, files, { task, due = "", date, project }) {
+  if (
+    typeof task !== "string" ||
+    !task.trim() ||
+    task.length > 500 ||
+    /[\r\n\0\u2028\u2029]/.test(task)
+  )
+    throw new VaultError("Enter one task, up to 500 characters.")
+  if (!calendarDay(date)) throw new VaultError("Check today’s date.")
+  checkDue(due)
+  const file = project ?? "daily/" + date + ".md"
+  if (
+    project != null &&
+    (!validPath(file) || !file.startsWith("projects/") || !files.includes(file))
+  )
+    throw new VaultError("This project is unavailable.")
+  const entry = "- [ ] " + task.trim() + dueSuffix(due)
+  if (!files.includes(file)) {
+    if (files.some((name) => noteKey(name) === date))
+      throw new VaultError(
+        "Another collection already has a note named " + date + ". Rename it first.",
+      )
+    const { markdown } = prepareNote({
+      title: "Daily log · " + date,
+      collection: "daily",
+      date,
+      tags: "daily",
+      body: entry,
+    })
+    await safeFolder(root, ["daily"])
+    await writeFile(path.join(root, file), markdown, { flag: "wx", mode: 0o600 })
+    return {
+      file,
+      items: taskRows(file, markdown),
+      undo: { action: "trash", file, revision: hash(markdown), label: "Task added" },
+    }
+  }
+  const text = await source(root, file)
+  if (hidden(parseNote(text, file).meta))
+    throw new VaultError("Cannot add a task to a hidden note.")
+  const newline = text.includes("\r\n") ? "\r\n" : "\n"
+  const next = text + (text.endsWith("\n") || !text ? "" : newline) + entry + newline
+  const items = taskRows(file, next)
+  if (!items.length || items.at(-1).offset < text.length)
+    throw new VaultError("Close the code block at the end of the note before adding a task.")
+  const id = await replace(root, file, next, hash(text))
+  return { file, items, undo: undoEdit(file, id, next, "Task added") }
+}
+
 export async function vaultRequest(directory, input) {
   const root = await realpath(directory)
   const files = inventory(root)
   switch (input.action) {
+    case "storage":
+    case "backupNow": {
+      if (input.action === "backupNow") {
+        const created = await dailyBackup(
+          root,
+          () => vaultRequest(root, { action: "backup" }),
+          true,
+        )
+        if (!created) throw new VaultError("Add a note before making a backup.")
+      }
+      const backups = await records(root, "backups")
+      return {
+        location: root,
+        external: !!process.env.COMPOUND_EXTERNAL,
+        copies: backups.length,
+        last: backups[0]?.date,
+      }
+    }
     case "info": {
       const id = hash(root + ":" + (await stat(root)).birthtimeMs)
-      let backupWarning = ""
+      let backupWarning = "",
+        lastBackup
       try {
-        await dailyBackup(root, () => vaultRequest(root, { action: "backup" }))
+        lastBackup = await dailyBackup(root, () => vaultRequest(root, { action: "backup" }))
       } catch {
         backupWarning = "Automatic backup unavailable. Copy your notes folder to keep a backup."
       }
@@ -270,6 +358,7 @@ export async function vaultRequest(directory, input) {
         external: !!process.env.COMPOUND_EXTERNAL,
         examples: (await pristine(root, files)).length,
         backupWarning,
+        lastBackup,
       }
     }
     case "capture": {
@@ -322,20 +411,31 @@ export async function vaultRequest(directory, input) {
         undo: { action: "move", file: target, collection: previous, revision, label: "Note moved" },
       }
     }
+    case "addTask":
+      return addTask(root, files, input)
+    case "schedule":
     case "complete": {
-      const { file, revision, offset } = input
+      const { file, revision, offset, due } = input
       if (!files.includes(file) || !validPath(file))
         throw new VaultError("This task is unavailable.")
       const text = await source(root, file)
-      if (
-        hash(text) !== revision ||
-        hidden(parseNote(text, file).meta) ||
-        !unfinished(text).some((task) => task.offset === offset)
-      )
-        throw conflict()
-      const next = text.slice(0, offset) + "x" + text.slice(offset + 1)
+      if (hash(text) !== revision || hidden(parseNote(text, file).meta)) throw conflict()
+      const row = unfinished(text).find((task) => task.offset === offset)
+      if (!row) throw conflict()
+      const complete = input.action === "complete"
+      if (!complete) checkDue(due)
+      const next = complete
+        ? text.slice(0, offset) + "x" + text.slice(offset + 1)
+        : text.slice(0, row.suffix) + dueSuffix(due) + text.slice(row.end)
       const id = await replace(root, file, next, revision)
-      return { file, revision: hash(next), undo: undoEdit(file, id, next, "Task completed") }
+      const label = complete ? "Task completed" : due ? "Due date updated" : "Due date removed"
+      // Scheduling can shift every following offset in this file.
+      return {
+        file,
+        revision: hash(next),
+        items: taskRows(file, next),
+        undo: undoEdit(file, id, next, label),
+      }
     }
     case "tasks":
     case "taskList": {
@@ -348,10 +448,12 @@ export async function vaultRequest(directory, input) {
           scope.slice(i, i + 16).map(async (file) => {
             const text = await source(root, file)
             if (!text.includes("[ ]") || hidden(parseNote(text, file).meta)) return []
-            const revision = hash(text)
-            return unfinished(text).map(({ task, offset }) =>
-              digest ? { file, task: task.slice(0, 180) } : { file, task, offset, revision },
-            )
+            if (digest)
+              return unfinished(text).map(({ task, due }) => ({
+                file,
+                task: (task + dueSuffix(due)).slice(0, 180),
+              }))
+            return taskRows(file, text)
           }),
         )
         items.push(...batch.flat())

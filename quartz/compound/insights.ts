@@ -116,3 +116,32 @@ export function cite(note: Note, alias = note.title) {
   const name = note.filePath!.split("/").pop()!.slice(0, -3)
   return "[[" + name + (alias === name ? "" : "|" + alias.replace(/[\[\]|\n]/g, " ")) + "]]"
 }
+
+// Suggestions are opt-in. Never suggest moving a note into the archive or daily log.
+export function organize(text: string, related: Note[], tags: string) {
+  const used = new Set(
+    tags
+      .toLowerCase()
+      .split(/[,\s]+/)
+      .map((t) => t.replace(/^#/, "")),
+  )
+  const terms = words(text)
+  const candidates = new Set<string>()
+  for (const [, tag] of text.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]{2,40})/gu))
+    candidates.add(tag.toLowerCase())
+  for (const note of related)
+    for (const tag of note.tags)
+      if (terms.has(tag.toLowerCase()) || related.filter((n) => n.tags.includes(tag)).length >= 2)
+        candidates.add(tag.toLowerCase())
+  const collection = /\b(project|milestones?|deliverables?|launch plan|roadmap)\b/i.test(text)
+    ? "projects"
+    : /https?:\/\/|\b(reference|bibliography|research|reading list)\b/i.test(text)
+      ? "resources"
+      : related.length >= 2 && related[0].slug.split("/")[0] === related[1].slug.split("/")[0]
+        ? related[0].slug.split("/")[0]
+        : ""
+  return {
+    collection: ["notes", "projects", "resources", "areas"].includes(collection) ? collection : "",
+    tags: [...candidates].filter((t) => !used.has(t)).slice(0, 3),
+  }
+}

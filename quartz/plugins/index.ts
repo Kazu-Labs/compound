@@ -36,7 +36,11 @@ export function getStaticResourcesFromPlugins(ctx: BuildCtx) {
         socket.addEventListener('message', () => {
           if (document.querySelector('.quick.capture')) return
           const editor = document.querySelector('dialog[open]:has(.capture, .task-list, .work, .editor, .ask)')
-          if (!editor) return document.location.reload(true)
+          if (!editor) {
+            const quick = document.querySelector('.home-capture textarea')
+            if (quick && (quick.value || quick.disabled)) return
+            return document.location.reload(true)
+          }
           // A save or attachment must not interrupt typing or reset the cursor.
           if (!editor.dataset.pendingReload) {
             editor.dataset.pendingReload = "true"

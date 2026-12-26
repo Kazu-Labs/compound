@@ -1,3 +1,4 @@
+export const portableMarker: string
 export const collections: string[]
 export function prepareNote(input: {
   title: string

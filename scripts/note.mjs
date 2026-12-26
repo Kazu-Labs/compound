@@ -1,5 +1,6 @@
 // One Markdown format for local saves and static downloads. JSON strings and
 // arrays are valid YAML values, including titles with colons and quotes.
+export const portableMarker = "Compound Markdown v1"
 export const collections = ["notes", "projects", "areas", "resources", "daily", "archive", "inbox"]
 
 export function wikiLinks(body) {
