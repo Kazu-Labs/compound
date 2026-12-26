@@ -27,8 +27,12 @@ import {
   X,
   ChevronRight,
   Bookmark,
+  Pencil,
+  FolderInput,
 } from "lucide-preact"
 import { collectionOf, label, library, matches, type Note } from "./library"
+import { Notebook } from "./Notebook"
+import { draftKey, read, remember, request, type VaultInfo } from "./vault"
 import { Composer } from "./Composer"
 
 const icons: Record<string, typeof FileText> = {
@@ -82,6 +86,10 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   const [dark, setDark] = useState(document.documentElement.getAttribute("saved-theme") === "dark")
   const [drawer, setDrawer] = useState(false)
 
+  const writable = capture && local
+  const [info, setInfo] = useState<VaultInfo>()
+  const [welcome, setWelcome] = useState(false)
+  const [hasDraft, setHasDraft] = useState(false)
   const [dialog, setDialog] = useState("")
   const modal = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -136,6 +144,20 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
     if (params.has("search")) input.current?.focus()
   }, [])
 
+  useEffect(() => {
+    if (!writable) return
+    request<VaultInfo>("info")
+      .then((result) => {
+        setInfo(result)
+        setWelcome(!read("compound.welcome." + result.id))
+        setHasDraft(!!read(draftKey(result.id)))
+      })
+      .catch(() => setStatus("Could not open notebook tools. Restart Compound to try again."))
+  }, [])
+  function dismissWelcome() {
+    setWelcome(false)
+    if (info) remember("compound.welcome." + info.id, "done")
+  }
   function focusSearch() {
     setDrawer(false)
     if (!dashboard) location.assign(url + "?search")
@@ -171,15 +193,16 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         e.preventDefault()
         focusSearch()
       }
-      if (e.key === "n") {
+      if (e.key === "n" && (!writable || info)) {
         e.preventDefault()
+        dismissWelcome()
         setDialog("new")
       }
       if (e.key === "?") setDialog("help")
     }
     window.addEventListener("keydown", shortcut)
     return () => window.removeEventListener("keydown", shortcut)
-  }, [dialog, drawer])
+  }, [dialog, drawer, info])
 
   useEffect(() => {
     if (dialog) modal.current?.showModal()
@@ -299,6 +322,19 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             </>
           )}
         </nav>
+        {writable && (
+          <button
+            class="help notebook-button"
+            disabled={!info}
+            onClick={() => {
+              setDrawer(false)
+              setDialog("tools")
+            }}
+          >
+            <FolderInput />
+            Import &amp; backup
+          </button>
+        )}
         <button
           class="help"
           onClick={() => {
@@ -347,13 +383,32 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               <Sparkles />
             </button>
           )}
+          {current && writable && current.filePath && (
+            <button
+              class="edit-note"
+              disabled={!info}
+              onClick={() => setDialog("edit")}
+              aria-label="Edit note"
+              title="Edit note"
+            >
+              <Pencil />
+              <span>Edit</span>
+            </button>
+          )}
           {current && star(current)}
           <button class="icon" title={themeLabel} aria-label={themeLabel} onClick={flipTheme}>
             {dark ? <Sun /> : <Moon />}
           </button>
-          <button class="primary" onClick={() => setDialog("new")}>
+          <button
+            class="primary"
+            disabled={writable && !info}
+            onClick={() => {
+              dismissWelcome()
+              setDialog("new")
+            }}
+          >
             <Plus />
-            New note
+            <span>New note</span>
           </button>
         </div>
       </header>
@@ -361,7 +416,13 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         <main inert={drawer}>
           <section class={dashboard ? "hero" : "section-title"}>
             {dashboard && <Landscape />}
-            <h1>{dashboard ? (!status && !notes.length ? "Welcome" : "Welcome back") : heading}</h1>
+            <h1>
+              {dashboard
+                ? welcome || (!status && !notes.length)
+                  ? "Welcome"
+                  : "Welcome back"
+                : heading}
+            </h1>
             <p>
               {dashboard
                 ? notes.length +
@@ -407,6 +468,41 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
             )}
           </div>
+          {recent && welcome && info && (
+            <section class="welcome">
+              <button class="icon dismiss" aria-label="Dismiss welcome" onClick={dismissWelcome}>
+                <X />
+              </button>
+              <h2>Make this notebook yours</h2>
+              <p>Your notes stay on this computer as Markdown files.</p>
+              <div>
+                <button
+                  class="primary"
+                  onClick={() => {
+                    dismissWelcome()
+                    if (!info.examples) setDialog("new")
+                    else document.querySelector(".rows a")?.scrollIntoView({ block: "nearest" })
+                  }}
+                >
+                  {info.examples ? "Explore examples" : "Write a note"}
+                </button>
+                <button onClick={() => setDialog("import")}>Import Markdown</button>
+                {!!info.examples && <button onClick={() => setDialog("fresh")}>Start fresh</button>}
+              </div>
+            </section>
+          )}
+          {recent && hasDraft && (
+            <button
+              class="resume"
+              onClick={() => {
+                dismissWelcome()
+                setDialog("new")
+              }}
+            >
+              <Pencil />
+              Continue your draft <ArrowRight />
+            </button>
+          )}
           <div class="list-head">
             <h2>{recent ? "Recent notes" : searching ? "Search results" : "Notes"}</h2>
             {recent && (
@@ -468,7 +564,29 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
           <X />
         </button>
         {dialog === "graph" && <Graph notes={notes} current={current} url={url} />}
-        {dialog === "new" && <Composer local={capture && local} initial={collection} />}
+        {(dialog === "new" || dialog === "edit") && (!writable || info) && (
+          <Composer
+            local={writable}
+            initial={collection}
+            notes={notes}
+            id={info?.id}
+            file={dialog === "edit" ? current?.filePath : undefined}
+            onDraft={() => {
+              if (info) setHasDraft(!!read(draftKey(info.id)))
+            }}
+          />
+        )}
+        {["tools", "fresh", "import"].includes(dialog) && info && (
+          <Notebook
+            start={dialog}
+            examples={info.examples}
+            done={() => {
+              dismissWelcome()
+              modal.current?.close()
+              if (!home) location.assign(url)
+            }}
+          />
+        )}
         {dialog === "ai" && <Assistant notes={notes} current={current} />}
         {dialog === "help" && (
           <>
@@ -478,7 +596,8 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             </h3>
             <p>
               Choose <strong>New note</strong>, enter a title and write a sentence. Pick Notes if
-              you’re unsure where it belongs. Separate tags with commas.
+              you’re unsure where it belongs. Separate tags with commas. Press Ctrl or ⌘ with Enter
+              to save.
             </p>
             <h3>
               Find it again <kbd>/</kbd>
@@ -494,12 +613,12 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             </p>
             <h3>Connect your notes</h3>
             <p>
-              Type <code>[[another-note]]</code> using its filename without .md. Open Graph view to
-              explore links. Press Esc to return.
+              Type <code>[[</code> and choose a note with the arrow keys and Enter. Open Graph view
+              to explore links. Press Esc to return.
             </p>
             <p>
               {capture && local
-                ? "Save note creates a new Markdown file. Edit existing notes in your text editor."
+                ? "Open a note and choose Edit to make changes. Drafts stay in this browser until you save or discard them. Use Import & backup for Markdown files."
                 : "Download Markdown saves a file to your device. Move it into the matching collection in your local copy."}{" "}
               Back up the <code>content/</code> folder to keep your notes safe.
             </p>

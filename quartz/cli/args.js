@@ -87,7 +87,11 @@ export const BuildArgv = {
     default: false,
     describe: "Run the local desktop launcher with Markdown watching only",
   },
-  capture: { boolean: true, default: false, describe: "Allow local creation of Markdown notes" },
+  capture: {
+    boolean: true,
+    default: false,
+    describe: "Enable local note editing, import and backup",
+  },
   serve: {
     boolean: true,
     default: false,
