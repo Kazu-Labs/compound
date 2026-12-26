@@ -1,0 +1,62 @@
+name: Build Compound 0.5.0 for Apple silicon on macOS 15
+on:
+  push:
+    branches: [package-compound-v0.5.0]
+permissions:
+  contents: read
+jobs:
+  installer:
+    if: github.repository == 'Kazu-Labs/compound'
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      COMPOUND_SMOKE_TEST: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: a892c2ac51f053378a1ff77d3dce28116045b65f
+          persist-credentials: false
+      - name: Require Apple silicon and the approved main commit
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(git rev-parse HEAD)" = a892c2ac51f053378a1ff77d3dce28116045b65f
+      - name: Create a ZIP without Git metadata
+        run: git archive --format=zip --output=compound.zip HEAD
+      - name: Extract on macOS or Linux
+        if: runner.os != 'Windows'
+        run: unzip -q compound.zip -d "$RUNNER_TEMP/Compound Test"
+      - name: Install and relaunch on macOS or Linux
+        if: runner.os != 'Windows'
+        working-directory: ${{ runner.temp }}/Compound Test
+        run: |
+          "./Start Compound.command"
+          "./Start Compound.command"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ".node-version"
+      - name: Build desktop packages without publishing
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm run prepare:engine
+          npm run package
+      - name: Verify packaged Quick capture
+        working-directory: desktop
+        run: npm run smoke
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: Compound-macos-15
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            desktop/dist/Compound-*.dmg
+            desktop/dist/Compound-*.zip
+            desktop/dist/Compound-*.exe
+            desktop/dist/Compound-*.deb
+            desktop/dist/Compound-*.AppImage
+            desktop/dist/*.blockmap
+            desktop/dist/latest*.yml
