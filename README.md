@@ -9,7 +9,7 @@ It runs in your browser on macOS, Windows and Linux without an account or API ke
 
 [![Download Compound from main (ZIP)](docs/download.svg)](https://github.com/Kazu-Labs/compound/archive/refs/heads/main.zip)
 
-**v0.3.0 on main** · [Quick start](#start-in-three-steps) · [Try a linked note](#try-a-linked-note) · [Import & backup](#import-and-back-up-notes) · [Use AI](#use-your-preferred-ai) · [Get help](#get-help)
+**v0.4.0 on main** · [Quick start](#start-in-three-steps) · [Desktop](#desktop-app) · [Try a linked note](#try-a-linked-note) · [Import & backup](#import-and-back-up-notes) · [Use AI](#use-your-preferred-ai) · [Get help](#get-help)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/dark.png">
@@ -40,6 +40,21 @@ your own notes or **Start fresh** to move the untouched examples aside.
 
 For Git history, [use the GitHub template](https://github.com/Kazu-Labs/compound/generate),
 choose **Private**, clone your copy and start at step 2.
+
+## Desktop app
+
+Prefer a standalone window? Open the latest successful **main** run in
+[GitHub Actions](https://github.com/Kazu-Labs/compound/actions/workflows/build.yml?query=branch%3Amain)
+and download the desktop artifact for your system. Sign in to GitHub to download artifacts.
+These are unsigned preview builds. The Download button above gives you the browser version.
+
+- **Quick capture** works while the app is running. Press **⌘+Shift+Space** on macOS or
+  **Ctrl+Shift+Space** on Windows and Linux. Write a thought, then press **⌘+Enter** or
+  **Ctrl+Enter** to append it to today’s note.
+- The app starts with an empty notebook. Open **Import & backup** to bring in your Markdown or
+  restore a Compound backup. Choose **Compound → Show notes folder** to see the files.
+
+[Installer choices, update behavior and build instructions](docs/desktop.md)
 
 ## Try a linked note
 

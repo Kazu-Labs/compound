@@ -1178,3 +1178,25 @@ body.collapsed #workspace aside {
     }
   }
 }
+
+body:has(#workspace .quick) {
+  --rail: 0px;
+}
+#workspace .quick {
+  padding: 20px 24px;
+  h2 {
+    margin: 0;
+    font-size: 19px;
+    letter-spacing: -0.6px;
+  }
+  label {
+    margin: 10px 0;
+  }
+  textarea {
+    resize: none;
+    height: clamp(75px, calc(100dvh - 205px), 210px);
+  }
+  p {
+    font-size: 12px;
+  }
+}

@@ -2,7 +2,7 @@
   "name": "compound",
   "description": "A local Markdown notebook with linked notes, search and optional AI workflows",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "license": "MIT",
   "scripts": {

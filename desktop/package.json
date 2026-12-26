@@ -1,0 +1,83 @@
+{
+  "name": "compound-desktop",
+  "productName": "Compound",
+  "version": "0.4.0",
+  "description": "A private Markdown notebook with daily capture and rediscovery",
+  "author": "Kazu Labs",
+  "homepage": "https://github.com/Kazu-Labs/compound",
+  "license": "MIT",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "prepare:engine": "node stage.mjs",
+    "start": "electron .",
+    "package": "electron-builder --publish never",
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11",
+    "tar": "7.5.24"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.kazu-labs.compound",
+    "artifactName": "Compound-${version}-${os}-${arch}.${ext}",
+    "files": [
+      "main.cjs",
+      "runtime.cjs",
+      "updates.cjs",
+      "loading.html",
+      "icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": ".stage",
+        "to": "compound",
+        "filter": [
+          "runtime.tar",
+          "version.txt"
+        ]
+      }
+    ],
+    "npmRebuild": false,
+    "publish": {
+      "provider": "github",
+      "owner": "Kazu-Labs",
+      "repo": "compound",
+      "releaseType": "release"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "icon.png"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "icon": "icon.png",
+      "maintainer": "Kazu Labs"
+    },
+    "deb": {
+      "compression": "gz"
+    }
+  },
+  "desktopName": "compound-desktop.desktop"
+}
