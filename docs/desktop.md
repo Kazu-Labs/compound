@@ -5,23 +5,25 @@
 The desktop app includes its own runtime. The first launch unpacks it locally, which may take a
 minute. Later launches reuse it. Writing, search and rediscovery work offline.
 
-## Get a preview build
+## Install the desktop app
 
-Sign in to GitHub. Open the latest successful [main build](https://github.com/Kazu-Labs/compound/actions/workflows/build.yml?query=branch%3Amain),
-scroll to **Artifacts**, download the appropriate archive and extract it. GitHub keeps these builds
-for seven days. If the artifact expired, use the [browser ZIP](../README.md#start-in-three-steps)
-or build locally.
+[Choose your download](../README.md#download-compound-v040) for macOS, Windows or Linux.
+You can download directly without signing in to GitHub. If you use the
+[release page](https://github.com/Kazu-Labs/compound/releases/tag/v0.4.0), choose the DMG,
+EXE, DEB or AppImage. The Mac ZIPs, YAML files and block maps are for the updater.
 
-| System            | Artifact                | Open                                                                             |
-| ----------------- | ----------------------- | -------------------------------------------------------------------------------- |
-| Apple silicon Mac | Compound-macos-26       | The DMG, then drag Compound into Applications                                    |
-| Intel Mac         | Compound-macos-15-intel | The DMG, then drag Compound into Applications                                    |
-| Windows x64       | Compound-windows-latest | The one-click EXE installer                                                      |
-| Linux x64         | Compound-ubuntu-latest  | Install the DEB on Debian or Ubuntu, or make the AppImage executable and open it |
+The v0.4.0 installers have no publisher certificate or Apple notarization. Keep system
+protections enabled. If your device blocks the app, try the
+[browser ZIP](../README.md#start-in-three-steps) or [manual setup](setup.md#manual-setup)
+if permitted by your device policy.
 
-Preview builds have no publisher certificate or Apple notarization. Keep system protections
-enabled. Use the browser version if a security policy blocks the app. The extra ZIP on macOS,
-YAML files and block maps are for the update process.
+For Linux AppImage, open a terminal in the download folder if your file manager doesn't
+offer an option to allow execution.
+
+```sh
+chmod +x Compound-0.4.0-linux-x86_64.AppImage
+./Compound-0.4.0-linux-x86_64.AppImage
+```
 
 ## Your notebook
 
@@ -32,7 +34,7 @@ For a migration including attachments, close both copies and use a full folder b
 **Compound → Show notes folder** opens the desktop notebook. The default locations are
 
 - macOS `~/Library/Application Support/Compound/Notebook/content`
-- Windows `%APPDATA%\\Compound\\Notebook\\content`
+- Windows `%APPDATA%\Compound\Notebook\content`
 - Linux `~/.config/Compound/Notebook/content` or the equivalent under `XDG_CONFIG_HOME`
 
 Back up this folder before uninstalling or removing app data. The app keeps its replaceable
@@ -55,8 +57,7 @@ checks can fail without interrupting the notebook. The updater sends no notes. G
 ordinary network request information. Replace DEB installations using your package manager.
 
 Automatic delivery requires a newer published desktop release with matching update metadata
-and binaries. Mac updates require signed builds. CI previews alone do not create a release.
-Use a matching signed installer to move from an unsigned preview to a signed release.
+and binaries. Mac updates require signed builds. For v0.4.0 on Mac, install the next version manually.
 If you fork Compound, configure your own update provider in `desktop/package.json` before distribution.
 
 ## Build on your target system

@@ -3,13 +3,29 @@
 [![Build and installer checks](https://github.com/Kazu-Labs/compound/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Kazu-Labs/compound/actions/workflows/build.yml)
 [Latest release](https://github.com/Kazu-Labs/compound/releases/latest) · [MIT license](LICENSE.txt)
 
-**Find the idea you remember, even when you forget where you wrote it.** Compound keeps your notes
-in Markdown files on your computer. Import a folder, edit notes in your browser and type `[[` to link ideas.
-It runs in your browser on macOS, Windows and Linux without an account or API key.
+**Find the idea you remember, even when you forget where you wrote it.** Compound keeps your
+notes in Markdown files on your computer. Search your notebook, link ideas with `[[` and
+rediscover past notes. No account or API key required.
 
-[![Download Compound from main (ZIP)](docs/download.svg)](https://github.com/Kazu-Labs/compound/archive/refs/heads/main.zip)
+## Download Compound v0.4.0
 
-**v0.4.0 on main** · [Quick start](#start-in-three-steps) · [Desktop](#desktop-app) · [Try a linked note](#try-a-linked-note) · [Import & backup](#import-and-back-up-notes) · [Use AI](#use-your-preferred-ai) · [Get help](#get-help)
+| Your computer          | Download                                                                                                               | How to install                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Mac with Apple silicon | [Mac DMG (Apple silicon)](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound-0.4.0-mac-arm64.dmg) | Open the DMG and drag Compound to Applications.        |
+| Mac with Intel         | [Mac DMG (Intel)](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound-0.4.0-mac-x64.dmg)           | Open the DMG and drag Compound to Applications.        |
+| Windows 10 or 11 (x64) | [Windows EXE](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound-0.4.0-win-x64.exe)               | Open the installer. Compound starts when it finishes.  |
+| Ubuntu or Debian (x64) | [Linux DEB](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound-0.4.0-linux-amd64.deb)             | Open the package in your software installer.           |
+| Other Linux (x64)      | [Linux AppImage](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound-0.4.0-linux-x86_64.AppImage)  | Allow execution in file properties, then double-click. |
+
+**Which Mac?** Open the **Apple menu → About This Mac**. Choose Apple silicon if you see an Apple chip
+such as M1 or M4, or Intel if you see an Intel processor.
+
+These installers are unsigned. macOS and Windows may block them. Keep your security settings
+enabled and try the [browser version](#start-in-three-steps) if needed.
+
+[![Download Compound for the browser (ZIP)](docs/download.svg)](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound.zip)
+
+[First note](#desktop-app) · [Browser setup](#start-in-three-steps) · [Import & backup](#import-and-back-up-notes) · [Use AI](#use-your-preferred-ai) · [Get help](#get-help)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/dark.png">
@@ -19,9 +35,28 @@ It runs in your browser on macOS, Windows and Linux without an account or API ke
 
 [Download the 22-second demo (MP4)](docs/compound-demo.mp4?raw=true) · [Light mode](docs/home.png) · [Dark mode](docs/dark.png)
 
+## Desktop app
+
+Open Compound and allow a minute for the first launch. Everything you need is included.
+Your new notebook starts empty.
+
+1. Choose **New note**, give it a title, write a few lines and select **Save note**.
+2. Leave Compound running and press **⌘+Shift+Space** on Mac or **Ctrl+Shift+Space** on
+   Windows or Linux. Type a thought and press **⌘+Enter** or **Ctrl+Enter**.
+3. Open **Today** to find that thought in your daily note. Choose **Compound → Show notes folder**
+   to see the Markdown files on your computer.
+
+**Moving from the browser version?** The two notebooks are separate. In the old copy, choose
+**Import & backup → Download backup**. In the desktop app, choose **Import & backup → Restore notes**
+and select the backup. For attachments, use a [full folder backup](docs/desktop.md#your-notebook).
+
+[Desktop guide and updates](docs/desktop.md) · [Release notes and checksums](https://github.com/Kazu-Labs/compound/releases/tag/v0.4.0)
+
 ## Start in three steps
 
-1. [Download the main ZIP](https://github.com/Kazu-Labs/compound/archive/refs/heads/main.zip)
+The **browser version** runs locally and includes the sample notebook shown in the demo.
+
+1. [Download Compound.zip](https://github.com/Kazu-Labs/compound/releases/download/v0.4.0/Compound.zip)
    and extract the whole folder somewhere you want to keep it, such as Documents.
 2. Open the launcher for your computer.
 
@@ -40,21 +75,6 @@ your own notes or **Start fresh** to move the untouched examples aside.
 
 For Git history, [use the GitHub template](https://github.com/Kazu-Labs/compound/generate),
 choose **Private**, clone your copy and start at step 2.
-
-## Desktop app
-
-Prefer a standalone window? Open the latest successful **main** run in
-[GitHub Actions](https://github.com/Kazu-Labs/compound/actions/workflows/build.yml?query=branch%3Amain)
-and download the desktop artifact for your system. Sign in to GitHub to download artifacts.
-These are unsigned preview builds. The Download button above gives you the browser version.
-
-- **Quick capture** works while the app is running. Press **⌘+Shift+Space** on macOS or
-  **Ctrl+Shift+Space** on Windows and Linux. Write a thought, then press **⌘+Enter** or
-  **Ctrl+Enter** to append it to today’s note.
-- The app starts with an empty notebook. Open **Import & backup** to bring in your Markdown or
-  restore a Compound backup. Choose **Compound → Show notes folder** to see the files.
-
-[Installer choices, update behavior and build instructions](docs/desktop.md)
 
 ## Try a linked note
 
