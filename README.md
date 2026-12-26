@@ -9,7 +9,7 @@ It runs in your browser on macOS, Windows and Linux without an account or API ke
 
 [![Download Compound from main (ZIP)](docs/download.svg)](https://github.com/Kazu-Labs/compound/archive/refs/heads/main.zip)
 
-**v0.2.0 on main** · [Quick start](#start-in-three-steps) · [Try a linked note](#try-a-linked-note) · [Import & backup](#import-and-back-up-notes) · [Use AI](#use-your-preferred-ai) · [Get help](#get-help)
+**v0.3.0 on main** · [Quick start](#start-in-three-steps) · [Try a linked note](#try-a-linked-note) · [Import & backup](#import-and-back-up-notes) · [Use AI](#use-your-preferred-ai) · [Get help](#get-help)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/dark.png">
@@ -63,6 +63,18 @@ Press **?** for shortcuts.
 
 **Drafts** stay in this browser. Choose **Continue your draft** on Home for a new note, or reopen
 a note and choose **Edit** to recover an unfinished change. Save before switching browsers or computers.
+
+## Build a daily habit
+
+- **Today** creates a daily Markdown note with your first entry. Each new entry goes at the end
+  of the same file in `content/daily/`.
+- **Rediscover** brings back notes from this date in past years and ideas you haven't opened in
+  two weeks. Open a note and choose **Related notes** to see why two ideas might belong together.
+  Choose **Link notes** and confirm to add a link to the first note.
+- **Weekly reflection** on Home shows notes dated in the last seven days and their most common
+  tags. Write a takeaway and save it to today's note.
+
+These suggestions run locally without a model or an account. Visit dates stay in this browser.
 
 ## Import and back up notes
 

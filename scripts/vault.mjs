@@ -4,7 +4,7 @@ import path from "node:path"
 import { slugifyFilePath } from "@quartz-community/utils/path"
 import { isMap, parseDocument } from "yaml"
 import { walkContent } from "./lib.mjs"
-import { collections, wikiLinks } from "./note.mjs"
+import { collections, prepareNote, wikiLinks } from "./note.mjs"
 
 export class VaultError extends Error {
   constructor(message, status = 400) {
@@ -268,6 +268,57 @@ export async function vaultRequest(directory, input) {
         }
       }
       return { count: entries.length }
+    }
+    case "daily":
+    case "connect": {
+      const { date } = input
+      const daily = input.action === "daily"
+      const file = daily ? "daily/" + date + ".md" : input.file
+      let entry
+      if (daily) {
+        const { markdown } = prepareNote({
+          title: "Daily log · " + date,
+          body: input.body,
+          collection: "daily",
+          date,
+          tags: "daily",
+        })
+        entry = input.body.trim()
+        if (!files.includes(file)) {
+          if (files.some((name) => noteKey(name) === date))
+            throw new VaultError(
+              "Another collection already has a note named " + date + ". Rename it first.",
+            )
+          await safeFolder(root, ["daily"])
+          await writeFile(path.join(root, file), markdown, { flag: "wx", mode: 0o600 })
+          return { file }
+        }
+      } else {
+        const { target } = input
+        if (
+          !files.includes(target) ||
+          !validPath(target) ||
+          target === file ||
+          hidden(parseNote(await source(root, target), target).meta)
+        )
+          throw new VaultError("Choose a different visible note.")
+        entry = "[[" + path.basename(target, ".md") + "]]"
+      }
+      if (!files.includes(file) || !validPath(file))
+        throw new VaultError("This note is unavailable.")
+      const text = await source(root, file)
+      const previous = parseNote(text, file)
+      if (hidden(previous.meta)) throw new VaultError("Cannot append to a hidden note.")
+      if (!daily && wikiLinks(previous.body).includes(path.basename(input.target, ".md")))
+        return { file }
+      const body = previous.body ? previous.body + "\n\n" + entry : entry
+      const next = edited(
+        text,
+        { file, date, title: previous.title, tags: previous.tags, body },
+        previous,
+      )
+      await replace(root, file, next, hash(text))
+      return { file }
     }
     case "open":
     case "edit": {

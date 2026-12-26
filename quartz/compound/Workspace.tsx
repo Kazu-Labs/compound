@@ -29,8 +29,10 @@ import {
   Bookmark,
   Pencil,
   FolderInput,
+  History,
 } from "lucide-preact"
 import { collectionOf, label, library, matches, type Note } from "./library"
+import { Highlights, Rediscover, useDay, visits } from "./Rediscover"
 import { Notebook } from "./Notebook"
 import { draftKey, read, remember, request, type VaultInfo } from "./vault"
 import { Composer } from "./Composer"
@@ -86,6 +88,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   const [dark, setDark] = useState(document.documentElement.getAttribute("saved-theme") === "dark")
   const [drawer, setDrawer] = useState(false)
 
+  const today = useDay()
   const writable = capture && local
   const [info, setInfo] = useState<VaultInfo>()
   const [welcome, setWelcome] = useState(false)
@@ -154,6 +157,17 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
       })
       .catch(() => setStatus("Could not open notebook tools. Restart Compound to try again."))
   }, [])
+  useEffect(() => {
+    if (info && current)
+      remember(
+        "compound.visits." + info.id,
+        JSON.stringify({ ...visits(info.id), [current.slug]: today }),
+      )
+  }, [info, current, today])
+  function open(mode: string) {
+    setDrawer(false)
+    setDialog(mode)
+  }
   function dismissWelcome() {
     setWelcome(false)
     if (info) remember("compound.welcome." + info.id, "done")
@@ -259,6 +273,12 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
           <X />
         </button>
         <nav aria-label="Vault">
+          {writable && (
+            <button disabled={!info} onClick={() => open("today")}>
+              <CalendarDays />
+              Today
+            </button>
+          )}
           {navigation.map(([id, text, Icon]) => (
             <a
               href={id === "home" ? url : url + "?view=" + id}
@@ -268,6 +288,10 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               {text}
             </a>
           ))}
+          <button onClick={() => open("discover")}>
+            <History />
+            {current ? "Related notes" : "Rediscover"}
+          </button>
           <button
             onClick={() => {
               setDrawer(false)
@@ -503,6 +527,9 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               Continue your draft <ArrowRight />
             </button>
           )}
+          {recent && !status && !welcome && !!notes.length && (
+            <Highlights {...{ notes, stars, today, url, open }} id={info?.id} />
+          )}
           <div class="list-head">
             <h2>{recent ? "Recent notes" : searching ? "Search results" : "Notes"}</h2>
             {recent && (
@@ -563,6 +590,9 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         <button class="icon dismiss" aria-label="Close" onClick={() => modal.current?.close()}>
           <X />
         </button>
+        {(dialog === "today" || dialog === "discover" || dialog === "week") && (
+          <Rediscover {...{ notes, stars, today, url, current }} id={info?.id} mode={dialog} />
+        )}
         {dialog === "graph" && <Graph notes={notes} current={current} url={url} />}
         {(dialog === "new" || dialog === "edit") && (!writable || info) && (
           <Composer
@@ -605,6 +635,12 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             <p>
               Search for words or a #tag, then press Enter to open the first result. Star notes to
               save them in this browser.
+            </p>
+            <h3>Rediscover</h3>
+            <p>
+              Find old ideas and suggested links in the sidebar. Open Weekly reflection on Home for
+              the last seven days.
+              {writable ? " Choose Today to add an entry to your daily note." : ""}
             </p>
             <h3>Use with AI</h3>
             <p>
