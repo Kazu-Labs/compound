@@ -457,6 +457,13 @@ export async function handleBuild(argv) {
     const server = http.createServer(async (req, res) => {
       // A live reload can otherwise reuse an old note or search index from disk.
       res.setHeader("Cache-Control", "no-store")
+      if (argv.capture) {
+        res.setHeader(
+          "Content-Security-Policy",
+          "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+        )
+        res.setHeader("X-Content-Type-Options", "nosniff")
+      }
       if (argv.baseDir && !req.url?.startsWith(argv.baseDir)) {
         console.log(
           styleText(
@@ -471,7 +478,8 @@ export async function handleBuild(argv) {
 
       // strip baseDir prefix
       req.url = req.url?.slice(argv.baseDir.length)
-      if (argv.capture && req.url === "/_compound/notes") return captureRequest(req, res, argv)
+      if (argv.capture && ["/_compound/notes", "/_compound/vault"].includes(req.url))
+        return captureRequest(req, res, argv)
 
       const serve = async () => {
         const release = await buildMutex.acquire()

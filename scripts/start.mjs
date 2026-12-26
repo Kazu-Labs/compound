@@ -96,7 +96,16 @@ child.once("message", async () => {
     if (smoke) {
       const dates = await fetch(url + "static/dates.json")
       if (!dates.ok) throw new Error("Missing note dates")
-      for (const response of [page, index, dates]) {
+      const info = await fetch(url + "_compound/vault", {
+        method: "POST",
+        headers: { origin: new URL(url).origin, "content-type": "application/json" },
+        body: JSON.stringify({ action: "info" }),
+      })
+      if (!info.ok || !(await info.json()).id) throw new Error("Notebook tools unavailable")
+      const loader = await fetch(url + "static/compound-index.js")
+      if (!loader.ok || !(await loader.text()).includes("fetchData"))
+        throw new Error("Missing index loader")
+      for (const response of [page, index, dates, info, loader]) {
         if (response.headers.get("cache-control") !== "no-store")
           throw new Error("Stale notes could be cached at " + response.url)
       }

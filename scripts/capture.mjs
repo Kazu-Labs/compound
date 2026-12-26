@@ -1,14 +1,18 @@
 import { mkdir, realpath, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { prepareNote } from "./note.mjs"
-import { slugFor, walkContent } from "./lib.mjs"
+import { Mutex } from "async-mutex"
+import { maxBytes, noteKey, VaultError, vaultRequest } from "./vault.mjs"
+import { walkContent } from "./lib.mjs"
+
+const writes = new Mutex()
 
 export async function createNote(directory, input) {
   const { slug, markdown } = prepareNote(input)
   const { collection } = input
   // Wiki-links resolve by basename across all collections.
   const root = await realpath(directory)
-  if (walkContent(root).some((file) => slugFor(file).toLowerCase() === slug)) {
+  if (walkContent(root).some((file) => noteKey(file) === noteKey(slug + ".md"))) {
     return null
   }
   const folder = path.join(root, collection)
@@ -34,13 +38,25 @@ export async function captureRequest(req, res, { port, directory }) {
   )
     return reply(403, "Open Compound on localhost to save notes.")
   try {
+    const vault = req.url === "/_compound/vault"
     let data = ""
+    let size = 0
     req.setEncoding("utf8")
     for await (const chunk of req) {
       data += chunk
-      if (data.length > 100000) return reply(413, "This note is too long. Save it in your editor.")
+      size += Buffer.byteLength(chunk)
+      if (vault && size > maxBytes)
+        return reply(413, "Select a smaller batch of notes (32 MB maximum).")
+      if (!vault && data.length > 100000)
+        return reply(413, "This note is too long. Save it in your editor.")
     }
-    const file = await createNote(directory, JSON.parse(data))
+    const input = JSON.parse(data)
+    if (vault) {
+      const result = await writes.runExclusive(() => vaultRequest(directory, input))
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" })
+      return res.end(JSON.stringify(result))
+    }
+    const file = await writes.runExclusive(() => createNote(directory, input))
     if (!file)
       return reply(
         409,
@@ -48,6 +64,12 @@ export async function captureRequest(req, res, { port, directory }) {
       )
     reply(201, file)
   } catch (error) {
+    if (error instanceof VaultError) return reply(error.status, error.message)
+    if (req.url === "/_compound/vault")
+      return reply(
+        400,
+        "Could not complete this action. Check your files and refresh before retrying.",
+      )
     reply(
       400,
       error.code

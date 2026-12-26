@@ -1,0 +1,310 @@
+import { createHash, randomUUID } from "node:crypto"
+import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
+import path from "node:path"
+import { slugifyFilePath } from "@quartz-community/utils/path"
+import { isMap, parseDocument } from "yaml"
+import { walkContent } from "./lib.mjs"
+import { collections, wikiLinks } from "./note.mjs"
+
+export class VaultError extends Error {
+  constructor(message, status = 400) {
+    super(message)
+    this.status = status
+  }
+}
+
+const hash = (text) => createHash("sha256").update(text).digest("hex")
+const conflict = () =>
+  new VaultError("This note changed on disk. Copy your draft or reload the latest version.", 409)
+const format = "compound-markdown-v1"
+export const maxBytes = 32 * 1024 * 1024
+const checkName = (part) =>
+  !/^[. ]|[. ]$|[<>:"|?*\\#%\x00-\x1f]|^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)|^(?:private|templates)$/i.test(
+    part,
+  ) && Buffer.byteLength(part) <= 250
+
+function safePath(file) {
+  if (typeof file !== "string" || !file.endsWith(".md")) return false
+  const parts = file.split("/")
+  return parts.every((part) => part && checkName(part))
+}
+function validPath(file) {
+  if (!safePath(file)) return false
+  const slug = slugifyFilePath(file).split("/").pop()
+  return !!slug && slug !== "index" && !collections.includes(slug)
+}
+
+// Only manage Markdown notes. Never follow symlinks or descend into excluded folders.
+function inventory(root) {
+  return walkContent(root).map((name) => path.relative(root, name).split(path.sep).join("/"))
+}
+export function noteKey(file) {
+  return slugifyFilePath(path.basename(file)).normalize("NFC").toLowerCase()
+}
+async function safeFolder(root, parts) {
+  let directory = root
+  for (const part of parts) {
+    directory = path.join(directory, part)
+    try {
+      await mkdir(directory, { mode: 0o700 })
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error
+    }
+    if ((await realpath(directory)) !== directory)
+      throw new VaultError("Choose a folder without symbolic links.")
+  }
+  return directory
+}
+
+async function source(root, file) {
+  const name = path.join(root, file)
+  if ((await realpath(name)) !== name) throw new VaultError("Cannot open a symbolic link.")
+  const bytes = await readFile(name)
+  const text = bytes.toString("utf8")
+  if (!bytes.equals(Buffer.from(text)))
+    throw new VaultError("Use UTF-8 encoding for Markdown files.")
+  return text
+}
+
+function parseNote(text, file) {
+  const normalized = text.replaceAll("\r\n", "\n")
+  const parts = normalized.match(/^---[ \t]*\n([\s\S]*?)^---[ \t]*(?:\n|$)/m)
+  const header = parts?.index === 0 ? parts : null
+  if (!header && /^---\s*\n/.test(normalized))
+    throw new VaultError("Check the YAML header in " + file)
+  const doc = parseDocument(header?.[1] || "")
+  if (doc.errors.length || (doc.contents && !isMap(doc.contents)))
+    throw new VaultError("Check the YAML header in " + file)
+  const meta = doc.toJS({ maxAliasCount: 20 }) ?? {}
+  if (!doc.contents) doc.contents = doc.createNode({})
+  if (isMap(doc.contents)) doc.contents.flow = false
+  const tags = Array.isArray(meta.tags) ? meta.tags.join(", ") : String(meta.tags ?? "")
+  const title = String(meta.title || path.basename(file, ".md"))
+  const body = normalized
+    .slice(header?.[0].length ?? 0)
+    .replace(/^\n/, "")
+    .replace(/\n$/, "")
+  return { doc, meta, title, tags, body }
+}
+
+function edited(text, input, previous) {
+  const { title, tags, body, file, date } = input
+  if (
+    typeof body !== "string" ||
+    !body.trim() ||
+    typeof title !== "string" ||
+    !title.trim() ||
+    title.length > 160 ||
+    typeof tags !== "string" ||
+    tags.length > 500 ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date)
+  )
+    throw new VaultError("Check the title, tags and note text.")
+  const { doc, meta } = previous
+  if (previous.title !== title || !meta.title) doc.set("title", title.trim())
+  if (previous.tags !== tags)
+    doc.set("tags", [
+      ...new Set(
+        tags
+          .split(",")
+          .map((s) => s.trim().replace(/^#/, ""))
+          .filter(Boolean),
+      ),
+    ])
+  // Keep manually declared relationships when removing an inline link.
+  const old = new Set(wikiLinks(previous.body))
+  const extra = Array.isArray(meta.links) ? meta.links.filter((s) => !old.has(s)) : []
+  if (!meta.links || Array.isArray(meta.links))
+    doc.set("links", [...new Set([...extra, ...wikiLinks(body)])])
+  if (!file.startsWith("daily/") || !meta.date) doc.set("date", date)
+  const result = "---\n" + doc.toString({ lineWidth: 0 }) + "---\n\n" + body + "\n"
+  return text.includes("\r\n") ? result.replaceAll("\n", "\r\n") : result
+}
+
+async function replace(root, file, text, revision) {
+  const target = path.join(root, file)
+  const temp = path.join(path.dirname(target), "." + randomUUID() + ".tmp")
+  try {
+    await writeFile(temp, text, { flag: "wx", mode: (await stat(target)).mode })
+    if (hash(await source(root, file)) !== revision) throw conflict()
+    await rename(temp, target)
+  } finally {
+    await rm(temp, { force: true })
+  }
+}
+
+// Only pristine examples from the shipped notebook can be moved by Start fresh.
+const samples = new Map([
+  ["areas/reading.md", "9971fad0fac42f9884815c06c82dbc7a682cb8dc10384293ec61a43cce1c735c"],
+  ["daily/2026-08-31.md", "26ec36d1de4a95caa2836faa5034f2648dc8b67344dd57e08832d598022a0937"],
+  [
+    "notes/asymmetric-positioning.md",
+    "29ab2e773efcddd491d7916e30a53cbeae7ef02abdb930504531af388b0b5e28",
+  ],
+  [
+    "notes/deception-in-conflict.md",
+    "7bc2dd4bda9d4fad0193f5a4454cf1e17bad81dfb350480c1f342ebbfa65ba2e",
+  ],
+  [
+    "projects/compound-vault-mvp.md",
+    "66c2213146db7e2fb57b1f239a4e68d766fc01b06882754d425040274c3f3003",
+  ],
+  [
+    "resources/the-art-of-war.md",
+    "4b1e5db91be1704c1732e88afd6f5ee759a45f5606e98f85b817671c6a40ada6",
+  ],
+])
+
+async function pristine(root, files) {
+  const found = []
+  for (const [file, digest] of samples) {
+    if (
+      files.includes(file) &&
+      hash((await source(root, file)).replaceAll("\r\n", "\n")) === digest
+    )
+      found.push(file)
+  }
+  return found
+}
+
+async function recovery(root, entries) {
+  const dir = await safeFolder(path.dirname(root), [".compound", "recovery"])
+  const name = "before-" + Date.now() + "-" + randomUUID().slice(0, 8) + ".json"
+  await writeFile(path.join(dir, name), JSON.stringify({ format, entries }), {
+    flag: "wx",
+    mode: 0o600,
+  })
+}
+
+function hidden(meta) {
+  return meta.draft || meta.unlisted || meta.encrypted || meta.password
+}
+
+async function transfer(root, files, input) {
+  const { entries, restore, overwrite, confirm } = input
+  if (!Array.isArray(entries) || !entries.length || (restore && input.format !== format))
+    throw new VaultError("Select Markdown files or a Compound backup.")
+  const taken = new Set(files.map(noteKey))
+  const paths = new Set(files)
+  const skipped = []
+  const changes = []
+  const originals = []
+  const seen = new Set()
+  for (const entry of entries) {
+    const name = entry?.file
+    const text = entry?.text
+    if (!safePath(name) || typeof text !== "string" || text.includes("\0"))
+      throw new VaultError("This selection contains an unsupported file or path.")
+    const file = restore ? name : "notes/" + name
+    const key = noteKey(file)
+    if (!validPath(file) || seen.has(key) || (taken.has(key) && !(restore && paths.has(file)))) {
+      skipped.push(name)
+      continue
+    }
+    seen.add(key)
+    const { meta } = parseNote(text, file)
+    if (hidden(meta)) {
+      skipped.push(name)
+      continue
+    }
+    // Alias redirects generate output paths. Only accept simple relative aliases.
+    for (const alias of [meta.alias, meta.aliases, meta.permalink].flat()) {
+      if (
+        alias != null &&
+        (typeof alias !== "string" || !alias.split("/").every((part) => part && checkName(part)))
+      )
+        throw new VaultError("Review aliases or permalinks in " + file + " before importing.")
+    }
+    let revision = null
+    if (taken.has(key)) {
+      const old = await source(root, file)
+      if (old === text || !overwrite || hidden(parseNote(old, file).meta)) {
+        skipped.push(name)
+        continue
+      }
+      originals.push({ file, text: old })
+      revision = hash(old)
+    }
+    changes.push({ file, text, revision })
+  }
+  const token = hash(JSON.stringify(changes))
+  const preview = {
+    files: changes.map((change) => change.file),
+    skipped,
+    replace: originals.length,
+    token,
+  }
+  if (!confirm) return preview
+  if (confirm !== token) throw new VaultError("Your notebook changed. Review the files again.", 409)
+  if (originals.length) await recovery(root, originals)
+  for (const { file, text, revision } of changes) {
+    if (revision) await replace(root, file, text, revision)
+    else {
+      await safeFolder(root, file.split("/").slice(0, -1))
+      await writeFile(path.join(root, file), text, { flag: "wx", mode: 0o600 })
+    }
+  }
+  return preview
+}
+
+export async function vaultRequest(directory, input) {
+  const root = await realpath(directory)
+  const files = inventory(root)
+  switch (input.action) {
+    case "info": {
+      const id = hash(root + ":" + (await stat(root)).birthtimeMs)
+      return { id, examples: (await pristine(root, files)).length }
+    }
+    case "fresh": {
+      const examples = await pristine(root, files)
+      const entries = []
+      for (const file of examples) entries.push({ file, text: await source(root, file) })
+      if (entries.length) {
+        await recovery(root, entries)
+        for (const { file } of entries) {
+          if (hash((await source(root, file)).replaceAll("\r\n", "\n")) !== samples.get(file))
+            throw conflict()
+          await rm(path.join(root, file))
+        }
+      }
+      return { count: entries.length }
+    }
+    case "open":
+    case "edit": {
+      const { file } = input
+      if (!files.includes(file) || !validPath(file))
+        throw new VaultError("This note is unavailable. Open it in your text editor.")
+      const text = await source(root, file)
+      const revision = hash(text)
+      const previous = parseNote(text, file)
+      const { title, tags, body, meta } = previous
+      if (hidden(meta)) throw new VaultError("Open hidden notes in your text editor.")
+      if (input.action === "open") {
+        return { title, tags, body, revision }
+      }
+      if (revision !== input.revision) throw conflict()
+      await replace(root, file, edited(text, input, previous), revision)
+      return { file }
+    }
+    case "backup": {
+      const entries = []
+      for (const file of files) {
+        if (slugifyFilePath(file).split("/").pop() === "index") continue
+        if (!validPath(file))
+          throw new VaultError(
+            "Unsupported path in your notebook. Copy content/ for a complete backup.",
+          )
+        const text = await source(root, file)
+        const { meta } = parseNote(text, file)
+        if (!hidden(meta)) entries.push({ file, text })
+      }
+      if (Buffer.byteLength(JSON.stringify(entries)) > maxBytes - 1024)
+        throw new VaultError("For a large notebook, copy the content/ folder instead.")
+      return { format, entries }
+    }
+    case "transfer":
+      return transfer(root, files, input)
+    default:
+      throw new VaultError("Unknown notebook action.")
+  }
+}

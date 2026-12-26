@@ -92,3 +92,26 @@ test("only same-origin local JSON submissions can create a file", async (t) => {
   assert.equal(await send(url), 201)
   assert.equal(await send(url), 409)
 })
+
+test("notebook tools require a same-origin local POST, including read-only backup requests", async (t) => {
+  const directory = await vault(t)
+  const server = createServer((req, res) =>
+    captureRequest(req, res, { directory, port: server.address().port }),
+  )
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
+  t.after(() => server.close())
+  const origin = "http://127.0.0.1:" + server.address().port
+  const address = origin + "/_compound/vault"
+  const post = (from) =>
+    fetch(address, {
+      method: "POST",
+      headers: { origin: from, "content-type": "application/json" },
+      body: JSON.stringify({ action: "backup" }),
+    })
+  assert.equal((await fetch(address)).status, 403)
+  assert.equal((await post("https://example.org")).status, 403)
+  const result = await post(origin)
+  assert.equal(result.status, 200)
+  assert.equal(result.headers.get("cache-control"), "no-store")
+  assert.deepEqual((await result.json()).entries, [])
+})

@@ -4,12 +4,12 @@
 [Latest release](https://github.com/Kazu-Labs/compound/releases/latest) · [MIT license](LICENSE.txt)
 
 **Find the idea you remember, even when you forget where you wrote it.** Compound keeps your notes
-in Markdown files on your computer. Search for a phrase, follow a backlink or explore the graph.
+in Markdown files on your computer. Import a folder, edit notes in your browser and type `[[` to link ideas.
 It runs in your browser on macOS, Windows and Linux without an account or API key.
 
-[![Download Compound (ZIP)](docs/download.svg)](https://github.com/Kazu-Labs/compound/releases/latest/download/Compound.zip)
+[![Download Compound from main (ZIP)](docs/download.svg)](https://github.com/Kazu-Labs/compound/archive/refs/heads/main.zip)
 
-[Open Compound](#start-in-three-steps) · [Try a linked note](#try-a-linked-note) · [Use your preferred AI](#use-your-preferred-ai) · [Get help](#get-help)
+**v0.2.0 on main** · [Quick start](#start-in-three-steps) · [Try a linked note](#try-a-linked-note) · [Import & backup](#import-and-back-up-notes) · [Use AI](#use-your-preferred-ai) · [Get help](#get-help)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/dark.png">
@@ -21,7 +21,7 @@ It runs in your browser on macOS, Windows and Linux without an account or API ke
 
 ## Start in three steps
 
-1. [Download Compound.zip](https://github.com/Kazu-Labs/compound/releases/latest/download/Compound.zip)
+1. [Download the main ZIP](https://github.com/Kazu-Labs/compound/archive/refs/heads/main.zip)
    and extract the whole folder somewhere you want to keep it, such as Documents.
 2. Open the launcher for your computer.
 
@@ -35,15 +35,19 @@ It runs in your browser on macOS, Windows and Linux without an account or API ke
    install Node.js and dependencies in the folder. Leave the terminal open while you work.
    Press **Ctrl+C** to stop. Next time, open the same launcher, even offline.
 
+On first launch, choose **Explore examples** for the walkthrough, **Import Markdown** to bring
+your own notes or **Start fresh** to move the untouched examples aside.
+
 For Git history, [use the GitHub template](https://github.com/Kazu-Labs/compound/generate),
 choose **Private**, clone your copy and start at step 2.
 
 ## Try a linked note
 
-The examples include a reading list. Add a reminder that links back to it.
+With the examples open, add a reminder that links back to your reading list.
 
 1. Choose **New note**. Enter **Friday reading review** as the title, keep **Notes** as the
-   collection and add the tag `habit`. Paste this into the note and choose **Save note**.
+   collection and add the tag `habit`. Type `[[` and select **Reading** as you write the sentence
+   below, or paste it in full. Choose **Save note**.
 
    > Every Friday, pick one idea from my [[reading]] list and try it at work.
 
@@ -53,13 +57,26 @@ The examples include a reading list. Add a reminder that links back to it.
 
 [See the finished graph](docs/reading-graph.png)
 
-### Where your notes live
+Open the reminder and choose **Edit**. Change the title or text and press **Ctrl+Enter** or
+**⌘+Enter** to save. The file stays at `content/notes/friday-reading-review.md`, so links still work.
+Press **?** for shortcuts.
 
-Open `content/notes/friday-reading-review.md` in any text editor. Use `[[filename]]` to link
-another note by its unique filename without the extension. Press **?** in Compound for shortcuts.
+**Drafts** stay in this browser. Choose **Continue your draft** on Home for a new note, or reopen
+a note and choose **Edit** to recover an unfinished change. Save before switching browsers or computers.
 
-Back up the whole `content/` folder. Publishing the repository or generated site can expose your notes.
-[Remove the examples, restore a backup or upgrade](docs/setup.md#keep-your-notes) · [Privacy](docs/setup.md#privacy)
+## Import and back up notes
+
+Open **Import & backup** in the sidebar.
+
+- **Import Markdown** copies trusted `.md` files or a folder into `content/notes/`. Preview the list
+  before importing. Existing notes and the original files stay unchanged.
+- **Download backup** saves visible Markdown notes in one JSON file. **Restore notes** previews
+  the changes and skips existing notes by default.
+- **Start fresh** moves only unchanged examples to a recovery file. Your own notes stay in place.
+
+For a full backup including attachments, templates and private notes, copy the entire `content/`
+folder. Publishing the repository or generated site can expose your notes.
+[Import limits, recovery and upgrades](docs/setup.md#keep-your-notes) · [Privacy](docs/setup.md#privacy)
 
 ## Use your preferred AI
 

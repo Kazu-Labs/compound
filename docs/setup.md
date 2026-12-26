@@ -29,9 +29,9 @@ The launchers are scripts and do not require a system-wide installation.
 | The browser stays closed                          | Wait for **Compound is ready** and open the exact `http://127.0.0.1:…` address shown. The port can change when another app uses it.                                                    |
 | Quartz warns that it cannot find a Git repository | This is expected for a ZIP copy. Continue if the launcher prints **Compound is ready**.                                                                                                |
 | New note offers a download                        | Use the address from the local launcher for direct saving. Static sites and remote previews can only offer a file download.                                                            |
-| A note title is rejected                          | Choose a unique title. Folder names and `index` are reserved. For a second entry on the same day, edit `content/daily/YYYY-MM-DD.md`.                                                  |
+| A note title is rejected                          | Choose a unique title. Folder names and `index` are reserved. For a second entry on the same day, open the daily note and choose **Edit**.                                             |
 | Stars or the theme look different                 | Use the same browser and address. Switching between `localhost` and `127.0.0.1`, changing ports or clearing browser data changes the available preferences.                            |
-| The notebook needs a clean install                | Back up `content/`, stop Compound, then remove only `.compound/` and `node_modules/`. Run the launcher again.                                                                          |
+| The notebook needs a clean install                | Back up `content/` and `.compound/recovery/`, stop Compound, then remove only `.compound/` and `node_modules/`. Run the launcher again.                                                |
 
 [Report a problem](https://github.com/Kazu-Labs/compound/issues/new) with your OS, processor,
 how you started Compound and the last error. Remove private notes, personal paths and credentials first.
@@ -58,20 +58,39 @@ network. Use that option only with sample data on a trusted network.
 subfolders, to a safe location. Save any changes to `quartz.config.yaml` separately.
 The GitHub template does not automatically sync or back up changes.
 
-**Start fresh.** Keep `content/index.md` and [the note template](../content/templates/note-template.md).
-Move just these six example files outside `content/` if you no longer need them. Check for your
-own edits and links to those files first.
+**Edit and recover drafts.** Open a note and choose **Edit**. Changing its title keeps the filename.
+If the file changes in another editor, Compound blocks a stale save. Copy the draft text first,
+discard the draft and reopen the note to merge your edits. Drafts are stored in plain text in this
+browser for this notebook and address. Clearing site data, changing ports or moving the folder can
+make them unavailable. Browser storage may be limited or disabled. Save important edits to disk.
 
-```text
-content/areas/reading.md
-content/daily/2026-08-31.md
-content/notes/asymmetric-positioning.md
-content/notes/deception-in-conflict.md
-content/projects/compound-vault-mvp.md
-content/resources/the-art-of-war.md
-```
+**Import Markdown.** From **Import & backup**, choose individual UTF-8 Markdown files or a folder.
+Compound keeps subfolders below `content/notes/`. It leaves attachments and app settings behind.
+Choose your vault folder to skip hidden folders, `private/` and `templates/`. Individually chosen
+files have no folder information, so check the preview. Use only trusted notes and backups.
+Markdown can include HTML and remote images.
 
-**Update a ZIP copy.** Extract the [new ZIP](https://github.com/Kazu-Labs/compound/releases/latest/download/Compound.zip)
+Filenames must be unique across collections. Duplicate names, reserved index pages and hidden
+notes are skipped. Review the skipped list and rename conflicting files before retrying.
+Check links after importing, especially paths to attachments. Each import or restore request is
+limited to 32 MiB including JSON formatting. Split large imports into batches.
+
+**Back up and restore.** Choose **Download backup** for a portable JSON copy of your visible
+Markdown notes, including their paths and YAML metadata. Store it somewhere safe. This file
+excludes browser drafts, attachments, the homepage, templates, private folders and hidden notes.
+Use the full folder backup above for larger notebooks and complete migrations.
+
+Choose **Restore notes**, select your JSON file and review the list. By default only missing
+notes are added. To roll back edits, select **Replace changed notes at matching paths**.
+Compound saves the previous versions in `.compound/recovery/` before replacing them.
+Other notes stay in place. You can restore these safety copies with the same **Restore notes** action.
+
+**Start fresh.** Use **Import & backup → Start fresh** and confirm **Move examples**.
+Only untouched examples are moved into a JSON backup in `.compound/recovery/`. Edited examples
+and your own notes stay in place. Links to removed examples may stop working.
+The recovery folder is hidden on some systems and ignored by Git. Copy it before reinstalling.
+
+**Update a ZIP copy.** Extract the [main ZIP](https://github.com/Kazu-Labs/compound/archive/refs/heads/main.zip)
 into a separate folder. Move its sample `content/` folder aside and copy your backed-up `content/`
 into its place. Reapply settings such as `pageTitle` in [quartz.config.yaml](../quartz.config.yaml).
 Start the new copy and check a few notes and links before retiring the old folder.

@@ -88,12 +88,19 @@ export function pageResources(
         loadTime: "beforeDOMReady",
         contentType: "external",
       },
-      {
-        loadTime: "beforeDOMReady",
-        contentType: "inline",
-        spaPreserve: true,
-        script: contentIndexScript,
-      },
+      ctx?.argv?.capture && ctx.argv.serve
+        ? {
+            loadTime: "beforeDOMReady",
+            contentType: "external",
+            spaPreserve: true,
+            src: joinSegments(baseDir, "static/compound-index.js"),
+          }
+        : {
+            loadTime: "beforeDOMReady",
+            contentType: "inline",
+            spaPreserve: true,
+            script: contentIndexScript,
+          },
       ...resolvedJs,
     ],
     additionalHead: staticResources.additionalHead,
