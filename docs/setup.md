@@ -1,6 +1,6 @@
 # Compound setup and troubleshooting
 
-[Quick start](../README.md#start-in-three-steps) · [Manual setup](#manual-setup) ·
+[Desktop app](desktop.md) · [Browser setup](../README.md#start-in-three-steps) · [Manual setup](#manual-setup) ·
 [Backups and updates](#keep-your-notes) · [Privacy](#privacy) · [Development](#development-and-testing)
 
 ## How the launcher works
@@ -90,7 +90,7 @@ Only untouched examples are moved into a JSON backup in `.compound/recovery/`. E
 and your own notes stay in place. Links to removed examples may stop working.
 The recovery folder is hidden on some systems and ignored by Git. Copy it before reinstalling.
 
-**Update a ZIP copy.** Extract the [main ZIP](https://github.com/Kazu-Labs/compound/archive/refs/heads/main.zip)
+**Update a ZIP copy.** Extract the [latest browser ZIP](https://github.com/Kazu-Labs/compound/releases/latest/download/Compound.zip)
 into a separate folder. Move its sample `content/` folder aside and copy your backed-up `content/`
 into its place. Reapply settings such as `pageTitle` in [quartz.config.yaml](../quartz.config.yaml).
 Start the new copy and check a few notes and links before retiring the old folder.
