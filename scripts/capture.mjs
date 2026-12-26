@@ -1,3 +1,4 @@
+import { portable } from "./portable.mjs"
 import { mkdir, realpath, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { prepareNote } from "./note.mjs"
@@ -53,6 +54,17 @@ export async function captureRequest(req, res, { port, directory }) {
     }
     const input = JSON.parse(data)
     if (vault) {
+      if (input.action === "exportZip") {
+        const { archive, notes, attachments } = await writes.runExclusive(() => portable(directory))
+        res.writeHead(200, {
+          "Content-Type": "application/zip",
+          "Cache-Control": "no-store",
+          "Content-Disposition": 'attachment; filename="Compound.zip"',
+          "X-Note-Count": String(notes),
+          "X-Attachment-Count": String(attachments),
+        })
+        return res.end(archive)
+      }
       let result
       if (input.action === "ask") {
         try {

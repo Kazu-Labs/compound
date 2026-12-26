@@ -101,15 +101,42 @@ export function Notebook({ trash, start, examples, done }: Props) {
       }
     })
   }
+  function downloadFile(blob: Blob, extension: string) {
+    const a = document.createElement("a")
+    a.href = URL.createObjectURL(blob)
+    a.download = "Compound-" + new Date().toISOString().slice(0, 10) + "." + extension
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+  }
+  function exportZip() {
+    run(async () => {
+      const response = await fetch("/_compound/vault", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "exportZip" }),
+      })
+      if (!response.ok) throw new Error(await response.text())
+      if (response.headers.get("content-type") !== "application/zip")
+        throw new Error("Restart Compound to export your notes.")
+      const notes = Number(response.headers.get("x-note-count"))
+      const media = Number(response.headers.get("x-attachment-count"))
+      downloadFile(await response.blob(), "zip")
+      setMessage(
+        "Exported " +
+          count(notes) +
+          " and " +
+          media +
+          " attachment" +
+          (media === 1 ? "" : "s") +
+          ". Unzip to open the folder in any Markdown editor.",
+      )
+    })
+  }
   function download() {
     run(async () => {
       const data = await request<Backup>("backup")
       if (!data.entries.length) throw new Error("Add a note before making a backup.")
-      const a = document.createElement("a")
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }))
-      a.download = "Compound-" + new Date().toISOString().slice(0, 10) + ".json"
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      downloadFile(new Blob([JSON.stringify(data)], { type: "application/json" }), "json")
       setMessage(
         "Prepared " + count(data.entries.length) + ". Keep the downloaded file somewhere safe.",
       )
@@ -153,6 +180,12 @@ export function Notebook({ trash, start, examples, done }: Props) {
               () => go("import"),
             )}
             {option(
+              <FileArchive />,
+              "Export Markdown ZIP",
+              "Visible notes and linked Compound images and PDFs.",
+              exportZip,
+            )}
+            {option(
               <Download />,
               "Download backup",
               "Save your Markdown notes as one JSON file.",
@@ -183,8 +216,8 @@ export function Notebook({ trash, start, examples, done }: Props) {
                 () => go("fresh"),
               )}
             <p>
-              Backups cover visible Markdown notes. Copy your entire notes folder to include
-              attachments, templates and private files.
+              Restore notes uses JSON backups. Copy your entire notes folder for private files,
+              templates and other media.
             </p>
           </>
         )}

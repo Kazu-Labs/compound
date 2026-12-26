@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { planRebuild } from "./rebuild"
+import { planRebuild, readMarkdown } from "./rebuild"
 import { type FilePath, type FullSlug, transformLink } from "./path"
 
 test("a restored note resolves another new note in the same batch before rendering", () => {
@@ -25,4 +25,10 @@ test("a move drops the stale destination and an edit leaves other pages alone", 
   assert.deepEqual(moved.allSlugs, ["projects/essay"])
   assert(moved.affects(["notes/essay"]))
   assert(!planRebuild([next], { [next]: "change" }).affects(["projects/essay"]))
+})
+
+test("a rapid move and undo can remove a queued Markdown file before a live read", async () => {
+  const missing = "notes/removed-before-rebuild.md" as FilePath
+  assert.equal(await readMarkdown(missing, true), undefined)
+  await assert.rejects(readMarkdown(missing, false), { code: "ENOENT" })
 })

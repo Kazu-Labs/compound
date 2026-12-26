@@ -1,7 +1,10 @@
+import { attach } from "./attachments.mjs"
+import { portable } from "./portable.mjs"
+import { unzipSync, strFromU8 } from "fflate"
 import assert from "node:assert/strict"
 import test from "node:test"
 import { createServer } from "node:http"
-import { mkdtemp, readFile, rm, symlink, mkdir } from "node:fs/promises"
+import { mkdtemp, readFile, rm, symlink, mkdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { parse } from "yaml"
@@ -114,4 +117,57 @@ test("notebook tools require a same-origin local POST, including read-only backu
   assert.equal(result.status, 200)
   assert.equal(result.headers.get("cache-control"), "no-store")
   assert.deepEqual((await result.json()).entries, [])
+})
+
+test("portable ZIP requires local origin, preserves note folders and bundles only linked media", async (t) => {
+  const directory = await vault(t)
+  const server = createServer((req, res) =>
+    captureRequest(req, res, { directory, port: server.address().port }),
+  )
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
+  t.after(() => server.close())
+  const origin = "http://127.0.0.1:" + server.address().port
+  const post = (from) =>
+    fetch(origin + "/_compound/vault", {
+      method: "POST",
+      headers: { origin: from, "content-type": "application/json" },
+      body: JSON.stringify({ action: "exportZip" }),
+    })
+  assert.equal((await post("https://example.org")).status, 403)
+  assert.equal((await post(origin)).status, 400)
+  const pdf = Buffer.from("%PDF-1.7")
+  const add = async (name) =>
+    (await attach(directory, { name, data: pdf.toString("base64") })).markdown
+  const visible = await add("reference.pdf")
+  const secret = await add("private.pdf")
+  const example = await add("demo.pdf")
+  const media = visible.split("(")[1].slice(0, -1)
+  const folder = path.join(directory, "notes/deep")
+  await mkdir(folder, { recursive: true })
+  await mkdir(path.join(directory, "private"))
+  const raw = visible + "\n" + visible + "\n`" + example + "`\n"
+  await writeFile(path.join(folder, "example.md"), raw)
+  await writeFile(path.join(directory, "private/secret.md"), secret)
+  await writeFile(path.join(directory, "draft.md"), "---\ndraft: true\n---\n" + secret)
+  const res = await post(origin)
+  assert.equal(res.status, 200)
+  assert.equal(res.headers.get("content-type"), "application/zip")
+  assert.equal(res.headers.get("cache-control"), "no-store")
+  assert.equal(res.headers.get("x-note-count"), "1")
+  assert.equal(res.headers.get("x-attachment-count"), "1")
+  const entries = unzipSync(new Uint8Array(await res.arrayBuffer()))
+  assert.deepEqual(Object.keys(entries).sort(), [media, "notes/deep/example.md"])
+  assert.deepEqual(Buffer.from(entries[media]), pdf)
+  assert.equal(strFromU8(entries["notes/deep/example.md"]), raw.replaceAll(media, "../../" + media))
+  assert.equal(await readFile(path.join(folder, "example.md"), "utf8"), raw)
+  await rm(path.join(directory, media))
+  assert.equal((await post(origin)).status, 400)
+})
+test("portable exports refuse redirects through symbolic links", async (t) => {
+  const root = await vault(t)
+  await mkdir(path.join(root, "private"))
+  await symlink(path.join(root, "private"), path.join(root, "attachments"), "junction")
+  await writeFile(path.join(root, "private/scan-01234567-abc.pdf"), "private")
+  await writeFile(path.join(root, "public.md"), "[Scan](attachments/scan-01234567-abc.pdf)")
+  await assert.rejects(portable(root), /Cannot include/)
 })

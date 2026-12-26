@@ -8,6 +8,30 @@ export type Fields = {
 }
 
 let notebook = ""
+let external = false
+
+export function movePreferences(id: string, external: boolean, from: string, to: string) {
+  // Markdown moves change the page slug. Keep bookmarks and reading activity with the note.
+  const starsKey = external ? "compound.stars." + id : "compound.stars"
+  for (const key of [starsKey, "compound.read." + id, "compound.visits." + id]) {
+    try {
+      const value = JSON.parse(read(key) || "null")
+      if (key === starsKey) {
+        if (Array.isArray(value) && value.includes(from))
+          remember(
+            key,
+            JSON.stringify([...new Set(value.map((slug) => (slug === from ? to : slug)))]),
+          )
+      } else if (value && Object.hasOwn(value, from)) {
+        value[to] = value[from]
+        delete value[from]
+        remember(key, JSON.stringify(value))
+      }
+    } catch {
+      /* A malformed browser preference should never block a file move. */
+    }
+  }
+}
 export type UndoAction = {
   action: string
   label: string
@@ -30,8 +54,12 @@ export async function request<T>(action: string, fields: object = {}, undoing = 
   })
   if (!response.ok) throw new Error(await response.text())
   const result = await response.json()
-  if (action === "info") notebook = result.id
+  if (action === "info") {
+    notebook = result.id
+    external = !!result.external
+  }
   if (notebook && action === "move" && "file" in fields && typeof fields.file === "string") {
+    movePreferences(notebook, external, result.fromSlug, result.toSlug)
     const from = draftKey(notebook, fields.file)
     const to = draftKey(notebook, result.file)
     const draft = read(from)

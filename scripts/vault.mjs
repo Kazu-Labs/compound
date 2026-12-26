@@ -317,6 +317,8 @@ export async function vaultRequest(directory, input) {
       await rm(path.join(root, file))
       return {
         file: target,
+        fromSlug: slugifyFilePath(file),
+        toSlug: slugifyFilePath(target),
         undo: { action: "move", file: target, collection: previous, revision, label: "Note moved" },
       }
     }

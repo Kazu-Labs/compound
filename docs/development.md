@@ -18,6 +18,16 @@ change the title without breaking wiki links.
 - On Home, **Continue** reopens the last note or project. An unfinished edit opens in the editor.
   Use **Continue your draft** for a new, unsaved note.
 
+## Clear the Inbox
+
+Choose **Inbox → Review inbox**. Each card shows one capture. Choose its new collection
+or **Skip for now** to keep it in the Inbox. Use **Undo move** to put the last filed note
+back. The queue covers notes directly in `inbox/`. New captures wait until your next review.
+
+Moved notes keep their filenames, stars, reading activity and drafts in this browser.
+Use **Open full note** when you need to read or edit the original. If the file changes in
+another app during review, choose **Reload capture** to check it again before moving.
+
 ## Start with one note
 
 1. Choose **Take a tour** on Home or under **Settings & tools → Help & shortcuts**. Practice searching for a
@@ -99,6 +109,19 @@ Find **Import & backup** under **Settings & tools**. On a small screen, open the
 
 Keep filenames unique across folders. Only open trusted notebooks. Markdown can contain HTML
 and references to remote media. Try a copy of a large or complex notebook first.
+
+## Take your files with you
+
+Choose **Settings & tools → Import & backup → Export Markdown ZIP**. Unzip it and open
+the folder in your Markdown editor. Collection paths stay intact. Links to images and
+PDFs added by Compound are made relative to the exported note. Each referenced file is
+included once. Your original files stay unchanged.
+
+This export includes visible Markdown notes and the Compound attachments they reference.
+It excludes private or hidden notes, unused media, remote content, templates, Trash and
+history. The limits are 32 MB for the Markdown backup and 128 MB total before compression.
+Copy your whole notes folder if you need other media or a complete backup. For the
+**Restore notes** dialog, use **Download backup** to get a JSON file instead.
 
 ## Recover a change
 

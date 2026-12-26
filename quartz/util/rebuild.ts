@@ -1,3 +1,4 @@
+import { read } from "to-vfile"
 import type { ChangeEvent } from "../plugins/types"
 import { type FilePath, slugifyFilePath } from "./path"
 
@@ -25,5 +26,16 @@ export function planRebuild(
     affects(links: string[]) {
       return changedNames.size > 0 && links.some((slug) => changedNames.has(slug.split("/").pop()!))
     },
+  }
+}
+
+// A move followed by Undo can remove a file after the watcher queues its add
+// but before the parser opens it. Only tolerate this in live rebuilds.
+export async function readMarkdown(file: FilePath, incremental: boolean) {
+  try {
+    return await read(file)
+  } catch (error) {
+    if (incremental && (error as NodeJS.ErrnoException).code === "ENOENT") return undefined
+    throw error
   }
 }
