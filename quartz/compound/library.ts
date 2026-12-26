@@ -31,14 +31,24 @@ export function library(index: Record<string, Note>, dates: Record<string, strin
 export function matches(notes: Note[], query: string) {
   const terms = query.toLowerCase().trim().split(/\s+/)
   if (!terms[0]) return notes
-  return notes.filter((note) => {
+  const phrase = terms.filter((term) => !term.startsWith("#")).join(" ")
+  const exact: Note[] = []
+  const titles: Note[] = []
+  const other: Note[] = []
+  for (const note of notes) {
     const text = [note.title, note.slug, note.content, ...note.tags].join(" ").toLowerCase()
-    return terms.every((term) =>
+    const found = terms.every((term) =>
       term.startsWith("#")
         ? note.tags.some((tag) => tag.toLowerCase() === term.slice(1))
         : text.includes(term),
     )
-  })
+    if (!found) continue
+    const title = note.title.toLowerCase()
+    if (phrase && title === phrase) exact.push(note)
+    else if (phrase && title.includes(phrase)) titles.push(note)
+    else other.push(note)
+  }
+  return [...exact, ...titles, ...other]
 }
 
 export const collectionOf = (slug: string) => (slug.includes("/") ? slug.split("/")[0] : "notes")

@@ -1,7 +1,18 @@
+import { Bold, Italic, Heading2, Quote, ListTodo, Link2 } from "lucide-preact"
+import { formatSelection, type Mark } from "./format"
 import { collections, prepareNote } from "../../scripts/note.mjs"
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
 import { draftKey, linkSuggestions, read, remember, request, type Fields } from "./vault"
 import { type Note } from "./library"
+
+const tools = [
+  ["heading", "Heading", Heading2],
+  ["bold", "Bold", Bold],
+  ["italic", "Italic", Italic],
+  ["quote", "Quote", Quote],
+  ["task", "Checklist", ListTodo],
+  ["link", "Link a note", Link2],
+] as const
 
 type Props = {
   local: boolean
@@ -95,6 +106,18 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
     setLink(linkSuggestions(target.value, target.selectionStart))
     setActive(0)
   }
+  function applyMark(mark: Mark) {
+    const area = editor.current
+    if (!area || busy || saved) return
+    const result = formatSelection(area.value, area.selectionStart, area.selectionEnd, mark)
+    change({ body: result.body })
+    setLink(null)
+    requestAnimationFrame(() => {
+      area.focus()
+      area.setSelectionRange(result.start, result.end)
+      if (mark === "link" && result.start === result.end) suggest(area)
+    })
+  }
   function pick(note: Note) {
     if (!fields || !link || !note?.filePath) return
     const value = "[[" + note.filePath.split("/").pop()!.slice(0, -3) + "]]"
@@ -165,8 +188,8 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
       ) : (
         <>
           <fieldset disabled={busy || saved}>
-            <label>
-              Title
+            <label class="title-field">
+              <span>Title</span>
               <input
                 ref={title}
                 name="title"
@@ -174,12 +197,26 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
                 onInput={(e) => change({ title: e.currentTarget.value })}
                 required
                 maxLength={160}
-                placeholder="A short, specific title"
+                placeholder="Note title"
               />
             </label>
-            <label>
-              Note
+            <div class="writing">
+              <div class="formatting" role="group" aria-label="Format note">
+                {tools.map(([mark, name, Icon]) => (
+                  <button
+                    key={mark}
+                    type="button"
+                    title={name}
+                    aria-label={name}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyMark(mark)}
+                  >
+                    <Icon />
+                  </button>
+                ))}
+              </div>
               <textarea
+                aria-label="Note"
                 ref={editor}
                 name="body"
                 value={fields.body}
@@ -188,7 +225,7 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
                 aria-autocomplete="list"
                 aria-controls={choices.length ? "link-list" : undefined}
                 aria-activedescendant={choices.length ? "choice-" + active : undefined}
-                placeholder="Write in Markdown. Type [[ to link a note."
+                placeholder="Start writing…"
                 onInput={(e) => {
                   change({ body: e.currentTarget.value })
                   suggest(e.currentTarget)
@@ -196,7 +233,16 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
                 onClick={(e) => suggest(e.currentTarget)}
                 onBlur={() => setLink(null)}
                 onKeyDown={(e) => {
-                  if (!choices.length || e.isComposing) return
+                  if (e.isComposing) return
+                  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+                    const key = e.key.toLowerCase()
+                    if (key === "b" || key === "i") {
+                      e.preventDefault()
+                      applyMark(key === "b" ? "bold" : "italic")
+                      return
+                    }
+                  }
+                  if (!choices.length) return
                   if (e.key === "Escape") {
                     e.preventDefault()
                     setLink(null)
@@ -214,7 +260,7 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
                   if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) setLink(null)
                 }}
               />
-            </label>
+            </div>
             {!!choices.length && (
               <div class="suggestions" id="link-list" role="listbox" aria-label="Link to note">
                 {choices.map((n, i) => (
@@ -279,27 +325,29 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
               </button>
             </div>
           )}
-          <p role="status">
-            {stale
-              ? "The file changed since this draft. Copy your edits, then discard the draft to see the latest version."
-              : message ||
-                (file
-                  ? "Keeps the filename and existing links."
-                  : local
-                    ? "Type [[ to link a note."
-                    : "Download a Markdown file to add to your local vault.")}
-          </p>
-          <button class="primary" disabled={busy || saved || stale}>
-            {saved
-              ? "Saved"
-              : busy
-                ? "Saving…"
-                : file
-                  ? "Save changes"
-                  : local
-                    ? "Save note"
-                    : "Download Markdown"}
-          </button>
+          <div class="commit-note">
+            <p role="status">
+              {stale
+                ? "The file changed since this draft. Copy your edits, then discard the draft to see the latest version."
+                : message ||
+                  (file
+                    ? "Keeps the filename and existing links."
+                    : local
+                      ? "Type [[ to link a note."
+                      : "Download a Markdown file to add to your local vault.")}
+            </p>
+            <button class="primary" disabled={busy || saved || stale}>
+              {saved
+                ? "Saved"
+                : busy
+                  ? "Saving…"
+                  : file
+                    ? "Save changes"
+                    : local
+                      ? "Save note"
+                      : "Download Markdown"}
+            </button>
+          </div>
         </>
       )}
     </form>

@@ -18,11 +18,13 @@ export const CompoundFrame: PageFrame = {
           {beforeBody.map((Component) => (
             <Component {...componentData} />
           ))}
+          {!home && <div id="note-meta" />}
           <Content {...componentData} />
           {afterBody.map((Component) => (
             <Component {...componentData} />
           ))}
         </main>
+        {!home && <div id="note-panel" />}
         {right.map((Component) => (
           <Component {...componentData} />
         ))}

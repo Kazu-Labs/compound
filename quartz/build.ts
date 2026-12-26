@@ -1,6 +1,7 @@
 import sourceMapSupport from "source-map-support"
 sourceMapSupport.install(options)
 import path from "path"
+import { planRebuild } from "./util/rebuild"
 import { PerfTimer } from "./util/perf"
 import { rm } from "fs/promises"
 import { GlobbyFilterFunction, isGitIgnored } from "globby"
@@ -222,6 +223,16 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
     // update changesSinceLastBuild
     for (const change of changes) {
       changesSinceLastBuild[change.path] = change.type
+    }
+
+    const plan = planRebuild(contentMap.keys(), changesSinceLastBuild)
+    ctx.allFiles = plan.allFiles
+    ctx.allSlugs = plan.allSlugs
+    // Reparse older notes whose short links now resolve differently.
+    for (const [file, previous] of contentMap) {
+      if (changesSinceLastBuild[file] || previous.type !== "markdown") continue
+      const links = previous.content[1].data.links
+      if (Array.isArray(links) && plan.affects(links)) changesSinceLastBuild[file] = "change"
     }
 
     const staticResources = getStaticResourcesFromPlugins(ctx)

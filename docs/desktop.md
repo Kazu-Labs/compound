@@ -7,12 +7,12 @@ minute. Later launches reuse it. Writing, search and rediscovery work offline.
 
 ## Install the desktop app
 
-[Choose your download](../README.md#download-compound-v040) for macOS, Windows or Linux.
+[Choose your download](../README.md#download-compound-v050) for macOS, Windows or Linux.
 You can download directly without signing in to GitHub. If you use the
-[release page](https://github.com/Kazu-Labs/compound/releases/tag/v0.4.0), choose the DMG,
+[release page](https://github.com/Kazu-Labs/compound/releases/tag/v0.5.0), choose the DMG,
 EXE, DEB or AppImage. The Mac ZIPs, YAML files and block maps are for the updater.
 
-The v0.4.0 installers have no publisher certificate or Apple notarization. Keep system
+The v0.5.0 installers have no publisher certificate or Apple notarization. Keep system
 protections enabled. If your device blocks the app, try the
 [browser ZIP](../README.md#start-in-three-steps) or [manual setup](setup.md#manual-setup)
 if permitted by your device policy.
@@ -21,8 +21,8 @@ For Linux AppImage, open a terminal in the download folder if your file manager 
 offer an option to allow execution.
 
 ```sh
-chmod +x Compound-0.4.0-linux-x86_64.AppImage
-./Compound-0.4.0-linux-x86_64.AppImage
+chmod +x Compound-0.5.0-linux-x86_64.AppImage
+./Compound-0.5.0-linux-x86_64.AppImage
 ```
 
 ## Your notebook
@@ -57,7 +57,7 @@ checks can fail without interrupting the notebook. The updater sends no notes. G
 ordinary network request information. Replace DEB installations using your package manager.
 
 Automatic delivery requires a newer published desktop release with matching update metadata
-and binaries. Mac updates require signed builds. For v0.4.0 on Mac, install the next version manually.
+and binaries. Mac updates require signed builds. For v0.5.0 on Mac, install the next version manually.
 If you fork Compound, configure your own update provider in `desktop/package.json` before distribution.
 
 ## Build on your target system

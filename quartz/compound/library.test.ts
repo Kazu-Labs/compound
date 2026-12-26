@@ -44,3 +44,16 @@ test("a plain Markdown file without a title has a readable label", () => {
   const index = library({ plain: { ...entry("notes/my-idea"), title: "" } }, {})
   assert.equal(index[0].title, "my idea")
 })
+
+test("Enter opens a matching title ahead of newer mentions, with stable order for ties", () => {
+  const items = [
+    { ...entry("a"), content: "creative habit" },
+    { ...entry("b"), title: "A creative habit" },
+    { ...entry("c"), title: "Creative habit" },
+    { ...entry("d"), title: "My creative habit" },
+  ]
+  assert.deepEqual(
+    matches(items, "CREATIVE habit").map((n) => n.slug),
+    ["c", "b", "d", "a"],
+  )
+})
