@@ -107,6 +107,9 @@ Start the new copy and check a few notes and links before retiring the old folde
 
 ## Use your preferred AI
 
+In the source build, open **Settings & tools** for **Use with AI**, **Import & backup** and the graph. This build also includes [Ask notebook](development.md#ask-a-question).
+You can search passages offline or explicitly send selected excerpts to a supported model.
+
 Compound works without an AI account. Choose a workflow based on what your assistant can read.
 
 ### Chat apps and local models

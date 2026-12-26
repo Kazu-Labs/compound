@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Compound Web Clipper",
+  "description": "Review a page, selection or link in your local Compound Inbox.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_title": "Save to Compound", "default_popup": "popup.html" }
+}

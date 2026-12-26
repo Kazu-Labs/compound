@@ -10,10 +10,10 @@ import { parseMarkdown } from "./processors/parse"
 import { filterContent } from "./processors/filter"
 import { emitContent } from "./processors/emit"
 import cfg from "../quartz"
-import { FilePath, joinSegments, slugifyFilePath } from "./util/path"
+import { FilePath, FullSlug, joinSegments, slugifyFilePath } from "./util/path"
 import { detectSlugCollisions, formatCollisionWarning } from "./util/slugCollisions"
 import chokidar from "chokidar"
-import { ProcessedContent } from "./plugins/vfile"
+import { defaultProcessedContent, ProcessedContent } from "./plugins/vfile"
 import { Argv, BuildCtx } from "./util/ctx"
 import { glob, toPosixPath } from "./util/glob"
 import { trace } from "./util/trace"
@@ -93,6 +93,20 @@ async function buildQuartz(argv: Argv, mut: Mutex, clientRefresh: () => void) {
 
   const parsedFiles = await parseMarkdown(ctx, filePaths)
   reportSlugCollisions(parsedFiles)
+  // External folders need a dashboard, but opening one must never create
+  // or replace a user's index.md.
+  if (argv.capture && !parsedFiles.some(([, f]) => f.data.slug === "index")) {
+    parsedFiles.push(
+      defaultProcessedContent({
+        slug: "index" as FullSlug,
+        relativePath: "index.md" as FilePath,
+        filePath: joinSegments(argv.directory, "index.md") as FilePath,
+        frontmatter: { title: "Compound", tags: [] },
+        links: [],
+        text: "",
+      }),
+    )
+  }
   const filteredContent = filterContent(ctx, parsedFiles)
 
   await emitContent(ctx, filteredContent)
@@ -163,6 +177,13 @@ async function startWatching(
     persistent: true,
     cwd: argv.directory,
     ignoreInitial: true,
+    followSymlinks: false,
+    ignored: (name, stats) =>
+      !!stats?.isSymbolicLink() ||
+      path
+        .relative(argv.directory, name)
+        .split(/[\\/]/)
+        .some((part) => part !== "." && part !== ".." && part.startsWith(".")),
   })
 
   const changes: ChangeEvent[] = []

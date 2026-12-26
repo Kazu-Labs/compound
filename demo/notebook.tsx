@@ -33,7 +33,8 @@ import { matches, type Note } from "../quartz/compound/library"
 import { connections } from "../quartz/compound/discovery"
 import { connected, initial, linkPattern, makeNote, slugify } from "./model"
 
-import { version } from "../package.json"
+// Download links must always target a published release.
+const version = "0.5.0"
 
 const repo = "https://github.com/Kazu-Labs/compound"
 const downloads = [

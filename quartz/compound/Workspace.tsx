@@ -1,10 +1,21 @@
+import { Capture, Undo, Move, takeClip } from "./Capture"
+import { Combine, Project, Tasks, Review } from "./Work"
+import { track, review, historyFor } from "./reflect"
+import { interpret } from "./find"
+import { Palette, Smart, Recovery, Preview, Tour } from "./Tools"
+import { Ask } from "./Ask"
 import { Assistant } from "./Assistant"
 import { Graph, Connections } from "./Graph"
 import { createPortal } from "preact/compat"
 import { render } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useMemo, useRef, useState } from "preact/hooks"
 import {
   Archive,
+  Inbox,
+  Settings,
+  Layers,
+  ListChecks,
+  Feather,
   ArrowRight,
   BookOpen,
   CalendarDays,
@@ -34,12 +45,13 @@ import {
   History,
 } from "lucide-preact"
 import { collectionOf, label, library, matches, type Note } from "./library"
-import { Highlights, QuickCapture, Rediscover, useDay, visits } from "./Rediscover"
+import { Highlights, Rediscover, useDay, visits } from "./Rediscover"
 import { Notebook } from "./Notebook"
 import { draftKey, read, remember, request, type VaultInfo } from "./vault"
 import { Composer } from "./Composer"
 
 const icons: Record<string, typeof FileText> = {
+  inbox: Inbox,
   notes: FileText,
   projects: Folder,
   areas: Compass,
@@ -61,9 +73,9 @@ const format = new Intl.DateTimeFormat("en-US", {
 const local =
   ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) && location.protocol === "http:"
 
-function readStars(): string[] {
+function readStars(key: string): string[] {
   try {
-    const stored = JSON.parse(localStorage.getItem("compound.stars") || "[]")
+    const stored = JSON.parse(localStorage.getItem(key) || "[]")
     if (Array.isArray(stored)) return stored
   } catch {
     /* Storage may be unavailable. */
@@ -85,8 +97,8 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
       : navigation.find(([id]) => id === view)?.[1] || "Home"
   const [notes, setNotes] = useState<Note[]>([])
   const [status, setStatus] = useState("Loading notes…")
-  const [query, setQuery] = useState("")
-  const [stars, setStars] = useState(readStars)
+  const [query, setQuery] = useState(params.get("q") || "")
+  const [stars, setStars] = useState(() => readStars("compound.stars"))
   const [dark, setDark] = useState(document.documentElement.getAttribute("saved-theme") === "dark")
   const [focused, setFocused] = useState(false)
   const [drawer, setDrawer] = useState(false)
@@ -96,7 +108,9 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   const [info, setInfo] = useState<VaultInfo>()
   const [welcome, setWelcome] = useState(false)
   const [hasDraft, setHasDraft] = useState(false)
-  const [dialog, setDialog] = useState("")
+  const [clip, setClip] = useState(() => (writable && home ? takeClip() : undefined))
+  const [dialog, setDialog] = useState(clip ? "capture" : "")
+  const [chosen, select] = useState<Note[]>([])
   const modal = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLElement>(null)
@@ -123,9 +137,6 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
     if (context) context.inert = drawer
   }, [drawer])
   const current = notes.find((note) => note.slug === slug)
-  const readerNotes = current
-    ? [current, ...notes.filter((note) => note !== current).slice(0, 4)]
-    : []
   const date = current?.date && Date.parse(current.date)
   const collections = [
     ...new Set([...Object.keys(icons), ...notes.map((note) => collectionOf(note.slug))]),
@@ -144,7 +155,21 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
       (!collection || collectionOf(note.slug) === collection) &&
       (view !== "starred" || stars.includes(note.slug)),
   )
-  const results = matches(filtered, query)
+  const results = matches(filtered, query, today)
+  const period = searching ? interpret(query, today) : null
+  const recentReads = useMemo(
+    () => (dashboard && info ? review(notes, historyFor(info.id), today).recent : []),
+    [dashboard, notes, info, today],
+  )
+  const resume = recentReads[0]
+  const resumeEdit = info && resume && read(draftKey(info.id, resume.filePath))
+  useEffect(() => {
+    if (current && info && params.has("resume") && read(draftKey(info.id, current.filePath))) {
+      history.replaceState(null, "", location.pathname)
+      open("edit")
+    }
+  }, [current, info])
+  const project = recentReads.find((n) => n.slug.startsWith("projects/"))
   const recent = dashboard && !searching
 
   useEffect(() => {
@@ -167,12 +192,14 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
     request<VaultInfo>("info")
       .then((result) => {
         setInfo(result)
+        if (result.external) setStars(readStars("compound.stars." + result.id))
         setWelcome(!read("compound.welcome." + result.id))
         setHasDraft(!!read(draftKey(result.id)))
       })
       .catch(() => setStatus("Could not open notebook tools. Restart Compound to try again."))
   }, [])
   useEffect(() => {
+    if (info && current) track(info.id, current, today)
     if (info && current)
       remember(
         "compound.visits." + info.id,
@@ -216,7 +243,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault()
-        focusSearch()
+        open("palette")
         return
       }
       if (
@@ -235,6 +262,10 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         dismissWelcome()
         setDialog("new")
       }
+      if (e.key === "c" && info) {
+        e.preventDefault()
+        open("capture")
+      }
       if (e.key === "?") setDialog("help")
     }
     window.addEventListener("keydown", shortcut)
@@ -242,8 +273,13 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   }, [dialog, drawer, info, focused])
 
   useEffect(() => {
-    if (dialog) modal.current?.showModal()
+    if (dialog) {
+      modal.current?.showModal()
+      modal.current?.scrollTo(0, 0)
+    }
     if (drawer) panel.current?.focus()
+    if (dialog === "capture") modal.current?.querySelector("textarea")?.focus()
+    if (dialog === "palette" || dialog === "ask") modal.current?.querySelector("input")?.focus()
     if (dialog === "new") modal.current?.querySelector<HTMLInputElement>("[name=title]")?.focus()
   }, [dialog, drawer])
 
@@ -272,7 +308,10 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
           const next = active ? stars.filter((s) => s !== note.slug) : [...stars, note.slug]
           setStars(next)
           try {
-            localStorage.setItem("compound.stars", JSON.stringify(next))
+            localStorage.setItem(
+              info?.external ? "compound.stars." + info.id : "compound.stars",
+              JSON.stringify(next),
+            )
           } catch {
             /* Session only */
           }
@@ -285,14 +324,84 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
 
   if (writable && params.has("quick")) {
     return info ? (
-      <QuickCapture id={info.id} today={today} />
+      <Capture id={info.id} today={today} standalone done={() => {}} />
     ) : (
       <p role="status">{status || "Opening notebook…"}</p>
     )
   }
   const themeLabel = dark ? "Switch to light mode" : "Switch to dark mode"
+  function close() {
+    modal.current?.close()
+  }
+  function combine(items: Note[]) {
+    select(items)
+    open("combine")
+  }
+  const actions: [string, () => void][] = [
+    [
+      "New note",
+      () => {
+        dismissWelcome()
+        open("new")
+      },
+    ],
+    [
+      "Search all notes",
+      () => {
+        close()
+        focusSearch()
+      },
+    ],
+    ["Home", () => location.assign(url)],
+    ["Inbox", () => location.assign(url + "?collection=inbox")],
+    ["Settings", () => open("settings")],
+    ["Combine notes", () => combine(current ? [current] : [])],
+    ["All notes", () => location.assign(url + "?view=all")],
+    ["Starred notes", () => location.assign(url + "?view=starred")],
+    ["Graph view", () => open("graph")],
+    ["Weekly digest", () => open("week")],
+    [current ? "Related notes" : "Rediscover", () => open("discover")],
+    ["Ask your notebook", () => open("ask")],
+    ["Use with AI", () => open("ai")],
+    [
+      themeLabel,
+      () => {
+        flipTheme()
+        close()
+      },
+    ],
+    ["Take a tour", () => open("tour")],
+    ["Help & shortcuts", () => open("help")],
+  ]
+  if (info) {
+    actions.push(
+      ["Today", () => open("today")],
+      ["Quick capture", () => open("capture")],
+      ["Tasks", () => open("tasks")],
+      ["Knowledge review", () => open("review")],
+      ["Import & backup", () => open("tools")],
+      ["Trash", () => open("trash")],
+    )
+    if (current?.filePath)
+      actions.unshift(
+        ["Edit note", () => open("edit")],
+        ["Version history & trash", () => open("history")],
+      )
+  }
+  if (current && collection === "projects")
+    actions.push(["Project workspace", () => open("project")])
+  if (current && innerWidth > 800)
+    actions.push([
+      focused ? "Exit focus mode" : "Focus mode",
+      () => {
+        setFocused(!focused)
+        close()
+      },
+    ])
   return (
     <>
+      {info && !dialog && <Undo id={info.id} url={url} current={current} />}
+      {current && !dialog && <Preview notes={notes} />}
       {current &&
         context &&
         createPortal(
@@ -302,17 +411,26 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
       {current &&
         meta &&
         createPortal(
-          <div class="note-details">
-            {typeof date === "number" && Number.isFinite(date) && (
-              <time dateTime={current.date}>
-                <CalendarDays />
-                {format.format(date)}
-              </time>
+          <>
+            {collection === "projects" && (
+              <button class="project-open" onClick={() => open("project")}>
+                <Folder />
+                Project workspace <ArrowRight />
+              </button>
             )}
-            {current.tags.map((t) => (
-              <a href={url + "?tag=" + encodeURIComponent(t)}>#{t}</a>
-            ))}
-          </div>,
+            {collection === "inbox" && info && <Move note={current} url={url} />}
+            <div class="note-details">
+              {typeof date === "number" && Number.isFinite(date) && (
+                <time dateTime={current.date}>
+                  <CalendarDays />
+                  {format.format(date)}
+                </time>
+              )}
+              {current.tags.map((t) => (
+                <a href={url + "?tag=" + encodeURIComponent(t)}>#{t}</a>
+              ))}
+            </div>
+          </>,
           meta,
         )}
       {drawer && <div class="scrim" onClick={() => setDrawer(false)} />}
@@ -325,79 +443,80 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
           <X />
         </button>
         <nav aria-label="Vault">
-          <button onClick={focusSearch}>
+          <button onClick={() => open("palette")}>
             <Search />
             Search<kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
           </button>
-          {navigation.map(([id, text, Icon]) => (
-            <a
-              href={id === "home" ? url : url + "?view=" + id}
-              aria-current={view === id && !tag && !collection ? "page" : undefined}
-            >
-              <Icon />
-              {text}
-            </a>
-          ))}
           {writable && (
-            <button disabled={!info} onClick={() => open("today")}>
-              <CalendarDays />
-              Today
+            <button aria-keyshortcuts="C" disabled={!info} onClick={() => open("capture")}>
+              <Feather />
+              Quick capture<kbd aria-hidden="true">C</kbd>
             </button>
           )}
-          <button onClick={() => open("graph")}>
-            <Share2 />
-            Graph view
-          </button>
-          {!current && (
-            <button onClick={() => open("discover")}>
-              <History />
-              Rediscover
-            </button>
+          <div class="rail-space" />
+          <a href={url} aria-current={dashboard ? "page" : undefined}>
+            <House />
+            Home
+          </a>
+          {(writable || counts.has("inbox")) && (
+            <a
+              href={url + "?collection=inbox"}
+              aria-current={home && collection === "inbox" ? "page" : undefined}
+            >
+              <Inbox />
+              Inbox<small>{counts.get("inbox") || ""}</small>
+            </a>
           )}
-          <button disabled={!!status} onClick={() => open("ai")}>
-            <Sparkles />
-            Use with AI
-          </button>
-          {current && (
+          {writable && (
             <>
-              <h2>
-                Notes{" "}
-                <a href={url + "?view=all"}>
-                  View all <ChevronRight />
-                </a>
-              </h2>
-              {readerNotes.map((note) => (
-                <a
-                  key={note.slug}
-                  href={url + note.slug}
-                  title={note.title}
-                  aria-current={note === current ? "page" : undefined}
-                >
-                  <FileText />
-                  <span>{note.title}</span>
-                </a>
-              ))}
+              <button disabled={!info} onClick={() => open("today")}>
+                <CalendarDays />
+                Today
+              </button>
+              <button disabled={!info} onClick={() => open("tasks")}>
+                <ListChecks />
+                Tasks
+              </button>
             </>
           )}
+          <button disabled={!!status} onClick={() => open("ask")}>
+            <BookOpen />
+            Ask notebook
+          </button>
+          <a href={url + "?view=starred"} aria-current={view === "starred" ? "page" : undefined}>
+            <Star />
+            Starred
+          </a>
           <details open={!current}>
             <summary>
               Collections <ChevronRight />
             </summary>
 
-            {collections.map((key) => {
-              const Icon = Object.hasOwn(icons, key) ? icons[key] : FolderOpen
-              return (
-                <a
-                  href={url + "?collection=" + encodeURIComponent(key)}
-                  aria-current={!current && collection === key ? "page" : undefined}
-                >
-                  <Icon data-kind={key} />
-                  <span>{label(key)}</span>
-                  <small>{counts.get(key) || 0}</small>
-                </a>
+            <a href={url + "?view=all"} aria-current={view === "all" ? "page" : undefined}>
+              <Files />
+              All notes<small>{notes.length}</small>
+            </a>
+            {collections
+              .filter(
+                (key) =>
+                  key !== "inbox" &&
+                  (counts.has(key) || ["notes", "projects", "resources"].includes(key)),
               )
-            })}
+              .map((key) => {
+                const Icon = Object.hasOwn(icons, key) ? icons[key] : FolderOpen
+                return (
+                  <a
+                    href={url + "?collection=" + encodeURIComponent(key)}
+                    aria-current={!current && collection === key ? "page" : undefined}
+                  >
+                    <Icon data-kind={key} />
+                    <span>{label(key)}</span>
+                    <small>{counts.get(key) || 0}</small>
+                  </a>
+                )
+              })}
           </details>
+          {info && <Smart notes={notes} url={url} id={info.id} />}
           {!!tags.size && (
             <details open={!!tag}>
               <summary>
@@ -420,28 +539,9 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             </details>
           )}
         </nav>
-        {writable && (
-          <button
-            class="help notebook-button"
-            disabled={!info}
-            onClick={() => {
-              setDrawer(false)
-              setDialog("tools")
-            }}
-          >
-            <FolderInput />
-            Import &amp; backup
-          </button>
-        )}
-        <button
-          class="help"
-          onClick={() => {
-            setDrawer(false)
-            setDialog("help")
-          }}
-        >
-          <CircleHelp />
-          Help & shortcuts<kbd>?</kbd>
+        <button class="help" onClick={() => open("settings")}>
+          <Settings />
+          Settings & tools
         </button>
       </aside>
       <header inert={drawer} class={focused ? "focused" : ""}>
@@ -475,6 +575,15 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
           )}
         </span>
         <div class="actions">
+          {dashboard && info && (
+            <button
+              class="icon mobile-capture"
+              aria-label="Capture a thought"
+              onClick={() => open("capture")}
+            >
+              <Feather />
+            </button>
+          )}
           {!dashboard && (
             <button
               class="icon"
@@ -495,6 +604,16 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             >
               <Pencil />
               <span>Edit</span>
+            </button>
+          )}
+          {current && info && current.filePath && (
+            <button
+              class="icon history"
+              title="Version history and trash"
+              aria-label="Version history and trash"
+              onClick={() => open("history")}
+            >
+              <History />
             </button>
           )}
           {current && star(current)}
@@ -560,7 +679,9 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               type="text"
               ref={input}
               value={query}
-              placeholder={dashboard ? "Search your notes…" : "Search within " + heading + "…"}
+              placeholder={
+                dashboard ? "Search notes, dates or #tags…" : "Search within " + heading + "…"
+              }
               aria-label="Search notes"
               onInput={(e) => {
                 setQuery(e.currentTarget.value)
@@ -587,28 +708,58 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
             )}
           </div>
+          {period?.start && (
+            <p class="period">
+              Note dates · {period.start}
+              {period.start !== period.end ? " to " + period.end : ""}
+              {period.query ? " · " + period.query : ""}
+            </p>
+          )}
+          {collection === "inbox" && info && !searching && (
+            <button class="inbox-add" onClick={() => open("capture")}>
+              <Plus />
+              Capture a thought
+            </button>
+          )}
+          {info?.backupWarning && <p role="alert">{info.backupWarning}</p>}
           {recent && welcome && info && (
             <section class="welcome">
               <button class="icon dismiss" aria-label="Dismiss welcome" onClick={dismissWelcome}>
                 <X />
               </button>
-              <h2>{info.examples ? "Make this notebook yours" : "Start with a thought"}</h2>
+              <h2>{notes.length ? "Make this notebook yours" : "Start with a thought"}</h2>
               <p>Your notes stay on this computer as Markdown files.</p>
               <div>
                 <button
                   class="primary"
                   onClick={() => {
                     dismissWelcome()
-                    if (!info.examples) setDialog("new")
+                    if (!info.examples) setDialog("capture")
                     else document.querySelector(".rows a")?.scrollIntoView({ block: "nearest" })
                   }}
                 >
-                  {info.examples ? "Explore examples" : "Write a note"}
+                  {info.examples ? "Explore examples" : "Capture a thought"}
                 </button>
+                <button onClick={() => open("tour")}>Take a tour</button>
                 <button onClick={() => setDialog("import")}>Import Markdown</button>
                 {!!info.examples && <button onClick={() => setDialog("fresh")}>Start fresh</button>}
               </div>
             </section>
+          )}
+          {recent && resume && !welcome && (
+            <div class="pick-up">
+              <span>Continue</span>
+              <a href={url + resume.slug + (resumeEdit ? "?resume" : "")}>
+                {resumeEdit ? <Pencil /> : <FileText />}
+                {resume.title}
+              </a>
+              {project && project !== resume && (
+                <a href={url + project.slug}>
+                  <Folder />
+                  {project.title}
+                </a>
+              )}
+            </div>
           )}
           {recent && hasDraft && (
             <button
@@ -629,6 +780,15 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             <>
               <div class="list-head">
                 <h2>{recent ? "Recent notes" : searching ? "Search results" : "Notes"}</h2>
+                {results.length >= 2 && !recent && (
+                  <button
+                    class="subtle"
+                    onClick={() => combine(results.length <= 10 ? results : [])}
+                  >
+                    <Layers />
+                    Combine notes
+                  </button>
+                )}
                 {recent && (
                   <a href={url + "?view=all"}>
                     View all <ArrowRight />
@@ -649,13 +809,17 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
                         <span class="summary">
                           <strong>{note.title}</strong>
                           <span>
-                            {note.content.trim().slice(0, 240).replace(/\s+/g, " ") || label(kind)}
+                            {kind === "inbox" && note.content.trim() === note.title
+                              ? "Inbox · Quick capture"
+                              : note.content.trim().slice(0, 240).replace(/\s+/g, " ") ||
+                                label(kind)}
                           </span>
                         </span>
                         {typeof date === "number" && Number.isFinite(date) && (
                           <time dateTime={note.date}>{format.format(date)}</time>
                         )}
                       </a>
+                      {collection === "inbox" && info && <Move note={note} url={url} />}
                       {star(note)}
                     </div>
                   )
@@ -667,7 +831,9 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
                         ? "No matching notes. Try a shorter search or a #tag."
                         : view === "starred"
                           ? "Click the star next to a note to keep it here."
-                          : "Use New note to add your first entry.")}
+                          : collection === "inbox"
+                            ? "Your inbox is clear. Capture a thought now and organize it later."
+                            : "Use New note to add your first entry.")}
                   </div>
                 )}
               </section>
@@ -690,11 +856,111 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         }
         ref={modal}
         aria-labelledby="dialog-title"
-        onClose={() => setDialog("")}
+        onClose={() => {
+          setDialog("")
+          setClip(undefined)
+        }}
       >
         <button class="icon dismiss" aria-label="Close" onClick={() => modal.current?.close()}>
           <X />
         </button>
+        {dialog === "capture" && info && (
+          <Capture
+            id={info.id}
+            today={today}
+            clip={clip}
+            done={() => {
+              dismissWelcome()
+              close()
+            }}
+          />
+        )}
+        {dialog === "tasks" && <Tasks notes={notes} url={url} />}
+        {dialog === "combine" && (
+          <Combine
+            notes={notes}
+            initial={chosen}
+            local={!!info}
+            today={today}
+            done={() => {
+              close()
+              if (!home) location.assign(url)
+            }}
+          />
+        )}
+        {dialog === "review" && info && (
+          <Review notes={notes} today={today} id={info.id} url={url} />
+        )}
+        {dialog === "project" && current && (
+          <Project project={current} notes={notes} url={url} local={!!info} combine={combine} />
+        )}
+        {dialog === "settings" && (
+          <section class="settings">
+            <h2 id="dialog-title">Settings & tools</h2>
+            {info && <Undo id={info.id} url={url} current={current} inline />}
+            {info &&
+              current &&
+              current.filePath?.split("/").length === 2 &&
+              ["notes", "inbox", "areas", "projects", "resources", "archive"].includes(
+                collection!,
+              ) && (
+                <div class="move-setting">
+                  <FolderInput />
+                  Move note
+                  <Move note={current} url={url} />
+                </div>
+              )}
+            <button onClick={flipTheme}>
+              {dark ? <Sun /> : <Moon />}
+              {themeLabel}
+            </button>
+            <button onClick={() => combine(current ? [current] : [])}>
+              <Layers />
+              Combine notes
+            </button>
+            {info && (
+              <button onClick={() => open("review")}>
+                <BookOpen />
+                Knowledge review
+              </button>
+            )}
+            <button onClick={() => open("discover")}>
+              <History />
+              {current ? "Related notes" : "Rediscover"}
+            </button>
+            <button onClick={() => open("graph")}>
+              <Share2 />
+              Graph view
+            </button>
+            <button onClick={() => open("ai")}>
+              <Sparkles />
+              Use with AI
+            </button>
+            {info && (
+              <button onClick={() => open("tools")}>
+                <FolderInput />
+                Import & backup
+              </button>
+            )}
+            <button onClick={() => open("help")}>
+              <CircleHelp />
+              Help & shortcuts<kbd>?</kbd>
+            </button>
+          </section>
+        )}
+        {dialog === "palette" && <Palette {...{ url, notes, actions }} />}
+        {dialog === "tour" && (
+          <Tour
+            finish={() => {
+              dismissWelcome()
+              open("new")
+            }}
+          />
+        )}
+        {dialog === "ask" && <Ask {...{ notes, url, writable }} />}
+        {(dialog === "history" || dialog === "trash") && info && (
+          <Recovery file={dialog === "history" ? current?.filePath : undefined} url={url} />
+        )}
         {(dialog === "today" || dialog === "discover" || dialog === "week") && (
           <Rediscover {...{ notes, stars, today, url, current }} id={info?.id} mode={dialog} />
         )}
@@ -713,6 +979,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         )}
         {["tools", "fresh", "import"].includes(dialog) && info && (
           <Notebook
+            trash={() => open("trash")}
             start={dialog}
             examples={info.examples}
             done={() => {
@@ -726,6 +993,17 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         {dialog === "help" && (
           <>
             <h2 id="dialog-title">Getting started</h2>
+            <button class="subtle" onClick={() => open("tour")}>
+              Take a tour <ArrowRight />
+            </button>
+            <p>
+              Use Ctrl or ⌘ with K to find notes and actions. Type &gt; for commands only. Save a
+              search under Smart collections using #tags or in:projects.
+            </p>
+            <p>
+              Press C for Quick capture. Paste a screenshot, URL or text and save to Inbox. Move a
+              capture when you’re ready. Try “notes from last week about writing” in search.
+            </p>
             <h3>
               Capture an idea <kbd>N</kbd>
             </h3>
@@ -743,14 +1021,14 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             </p>
             <h3>Rediscover</h3>
             <p>
-              Find old ideas and suggested links in the sidebar. Open Weekly reflection on Home for
-              the last seven days.
+              Open Settings & tools for your knowledge review, graph and suggested links. Open
+              Weekly digest on Home for the last seven days.
               {writable ? " Choose Today to add an entry to your daily note." : ""}
             </p>
             <h3>Use with AI</h3>
             <p>
-              Choose <strong>Use with AI</strong> in the sidebar to prepare a prompt for any chat
-              app. Only selected notes are included. Review the text before sharing it.
+              Choose <strong>Use with AI</strong> under Settings & tools to prepare a prompt for any
+              chat app. Only selected notes are included. Review the text before sharing it.
             </p>
             <h3>Connect your notes</h3>
             <p>

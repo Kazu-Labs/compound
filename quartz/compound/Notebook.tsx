@@ -8,25 +8,31 @@ import {
   Import,
   RotateCcw,
   Sprout,
+  History,
+  Trash2,
+  FileArchive,
 } from "lucide-preact"
+import { fromZip } from "./imports"
 import { request } from "./vault"
 
 type Entry = { file: string; text: string }
 type Backup = { format: string; entries: Entry[] }
 type Plan = { files: string[]; skipped: string[]; replace: number; token: string }
 type Selection = { entries: Entry[]; format?: string; restore: boolean; overwrite: boolean }
-type Props = { start: string; examples: number; done: () => void }
+type Props = { trash: () => void; start: string; examples: number; done: () => void }
 
 function count(n: number) {
   return n + " note" + (n === 1 ? "" : "s")
 }
 
-export function Notebook({ start, examples, done }: Props) {
+export function Notebook({ trash, start, examples, done }: Props) {
   const [page, setPage] = useState(start)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const [selection, setSelection] = useState<Selection>()
   const [plan, setPlan] = useState<Plan>()
+  const zip = useRef<HTMLInputElement>(null)
+  const [copies, setCopies] = useState<{ id: string; date: number }[]>([])
   const single = useRef<HTMLInputElement>(null)
   const folder = useRef<HTMLInputElement>(null)
   const backup = useRef<HTMLInputElement>(null)
@@ -111,6 +117,7 @@ export function Notebook({ start, examples, done }: Props) {
   }
   const titles: Record<string, string> = {
     tools: "Import & backup",
+    archive: "Automatic backups",
     import: "Import Markdown",
     restore: "Restore notes",
     fresh: "Start fresh",
@@ -142,7 +149,7 @@ export function Notebook({ start, examples, done }: Props) {
             {option(
               <Import />,
               "Import Markdown",
-              "Add files or a folder from this computer.",
+              "Markdown, Obsidian vaults and Notion exports.",
               () => go("import"),
             )}
             {option(
@@ -154,6 +161,20 @@ export function Notebook({ start, examples, done }: Props) {
             {option(<RotateCcw />, "Restore notes", "Review a backup before restoring it.", () =>
               go("restore"),
             )}
+            {option(
+              <History />,
+              "Automatic backups",
+              "Review a daily copy before restoring it.",
+              () =>
+                run(async () => {
+                  const list = await request<{ id: string; date: number }[]>("records", {
+                    kind: "backups",
+                  })
+                  setCopies(list)
+                  go("archive")
+                }),
+            )}
+            {option(<Trash2 />, "Trash", "Recover a deleted note.", trash)}
             {!!examples &&
               option(
                 <Sprout />,
@@ -162,9 +183,27 @@ export function Notebook({ start, examples, done }: Props) {
                 () => go("fresh"),
               )}
             <p>
-              Backups cover visible Markdown notes. Copy the entire <code>content/</code> folder to
-              include attachments, templates and private files.
+              Backups cover visible Markdown notes. Copy your entire notes folder to include
+              attachments, templates and private files.
             </p>
+          </>
+        )}
+        {page === "archive" && (
+          <>
+            <p>
+              Compound keeps the latest 14 daily copies of visible Markdown notes on this device.
+              Attachments need a separate folder backup.
+            </p>
+            {!copies.length && <p>No backups yet. Open the notebook after saving a note.</p>}
+            {copies.map((copy) =>
+              option(<History />, new Date(copy.date).toLocaleString(), "Review notes", () =>
+                run(async () => {
+                  const backup = await request<Backup>("record", { kind: "backups", id: copy.id })
+                  go("restore")
+                  await preview({ ...backup, restore: true, overwrite: false })
+                }),
+              ),
+            )}
           </>
         )}
         {page === "fresh" && (
@@ -193,9 +232,32 @@ export function Notebook({ start, examples, done }: Props) {
             {page === "import" ? (
               <>
                 <p>
-                  Compound copies .md files to <code>content/notes/</code> and keeps subfolders.
-                  Existing notes stay unchanged. Private, hidden and template folders are skipped.
+                  Compound copies .md files into <code>notes/</code> and keeps subfolders. Existing
+                  notes stay unchanged. Private, hidden and template folders are skipped.
                 </p>
+                <input
+                  type="file"
+                  hidden
+                  ref={zip}
+                  accept=".zip"
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0]
+                    e.currentTarget.value = ""
+                    if (file)
+                      run(async () => {
+                        if (file.size > 32 * 1024 * 1024)
+                          throw new Error("Choose a ZIP under 32 MB.")
+                        const entries = fromZip(new Uint8Array(await file.arrayBuffer()))
+                        await preview({ entries, restore: false, overwrite: false })
+                      })
+                  }}
+                />
+                {option(
+                  <FileArchive />,
+                  "Import ZIP",
+                  "Choose Notion’s Markdown & CSV export or an Obsidian ZIP. Markdown only.",
+                  () => zip.current?.click(),
+                )}
                 <input
                   hidden
                   type="file"

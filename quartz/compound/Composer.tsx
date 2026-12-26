@@ -1,10 +1,31 @@
-import { Bold, Italic, Heading2, Quote, ListTodo, Link2 } from "lucide-preact"
+import { highlight } from "./reflect"
+import { Editor } from "./Editor"
+import type { EditorView } from "@codemirror/view"
+import { suggestions, cite } from "./insights"
+import { localDay } from "./discovery"
+import {
+  Bold,
+  Italic,
+  Heading2,
+  Quote,
+  ListTodo,
+  Link2,
+  Paperclip,
+  Code,
+  FilePlus2,
+} from "lucide-preact"
 import { formatSelection, type Mark } from "./format"
 import { collections, prepareNote } from "../../scripts/note.mjs"
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
 import { draftKey, linkSuggestions, read, remember, request, type Fields } from "./vault"
 import { type Note } from "./library"
 
+const templates = {
+  Meeting: "## Agenda\n\n\n## Decisions\n\n\n## Next steps\n- [ ] ",
+  Journal: "## What happened\n\n\n## What I learned\n\n\n## Tomorrow\n",
+  Research: "## Question\n\n\n## Evidence\n\n\n## Sources\n- ",
+  Project: "## Outcome\n\n\n## Milestones\n- [ ] \n\n## Open questions\n",
+}
 const tools = [
   ["heading", "Heading", Heading2],
   ["bold", "Bold", Bold],
@@ -33,7 +54,71 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
   const [draft, setDraft] = useState("")
   const [link, setLink] = useState<ReturnType<typeof linkSuggestions>>(null)
   const [active, setActive] = useState(0)
-  const editor = useRef<HTMLTextAreaElement>(null)
+  const editor = useRef<EditorView | null>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const [raw, setRaw] = useState(false)
+  const [auto, setAuto] = useState("")
+  const [saving, setSaving] = useState(false)
+  const latest = useRef<Fields>()
+  const [related, setRelated] = useState<ReturnType<typeof suggestions>>([])
+  latest.current = fields
+  useEffect(() => {
+    if (!fields) return
+    const timer = setTimeout(
+      () => setRelated(suggestions(notes, fields.body, fields.tags, file)),
+      350,
+    )
+    return () => clearTimeout(timer)
+  }, [fields, notes, file])
+  const resurfaced = related.find(
+    ({ note }) =>
+      note.date &&
+      note.date.slice(0, 10) < new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10),
+  )?.note
+  const stale = fields?.revision !== base?.revision
+  useEffect(() => {
+    if (
+      !file ||
+      !fields ||
+      !base ||
+      stale ||
+      !draft ||
+      draft === "Draft restored" ||
+      busy ||
+      saved ||
+      saving ||
+      !fields.title.trim() ||
+      !fields.body.trim() ||
+      auto === "conflict"
+    )
+      return
+    const timer = setTimeout(async () => {
+      setSaving(true)
+      try {
+        const { revision } = await request<{ revision: string }>("edit", {
+          ...fields,
+          file,
+          date: localDay(),
+        })
+        const snapshot = { ...fields, revision }
+        const next = { ...latest.current!, revision }
+        const dirty = JSON.stringify(next) !== JSON.stringify(snapshot)
+        setBase(snapshot)
+        setFields(next)
+        // A draft may have been edited in a different window while the save was in flight.
+        if (key && read(key) === JSON.stringify(latest.current))
+          remember(key, dirty ? JSON.stringify(next) : undefined)
+        setDraft(dirty ? "Draft saved in this browser" : "")
+        setAuto(dirty ? "" : "Saved automatically")
+      } catch (e) {
+        setAuto("conflict")
+        setMessage((e as Error).message)
+      } finally {
+        setSaving(false)
+      }
+    }, 1800)
+    return () => clearTimeout(timer)
+  }, [fields, base, file, key, busy, saving, saved, draft, auto, stale])
   const title = useRef<HTMLInputElement>(null)
   const collection = initial && collections.includes(initial) ? initial : "notes"
 
@@ -72,10 +157,9 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
   }, [file, key])
   useLayoutEffect(() => {
     // Focus before the first paint so a later click in the body cannot be stolen.
-    if (base) title.current?.focus()
-  }, [base])
+    if (base && !auto) title.current?.focus()
+  }, [!!base])
 
-  const stale = fields?.revision !== base?.revision
   const choices = link
     ? notes
         .filter(
@@ -87,6 +171,7 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
   function change(patch: Partial<Fields>) {
     if (!fields || busy || saved) return
     const updated = { ...fields, ...patch }
+    latest.current = updated
     setFields(updated)
     setMessage("")
     if (key) {
@@ -102,36 +187,90 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
       onDraft()
     }
   }
-  function suggest(target: HTMLTextAreaElement) {
-    setLink(linkSuggestions(target.value, target.selectionStart))
-    setActive(0)
+  function replace(from: number, to: number, insert: string) {
+    const view = editor.current
+    if (!view || busy || saved) return
+    view.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: from + insert.length },
+      scrollIntoView: true,
+    })
+    view.focus()
+    setLink(null)
   }
   function applyMark(mark: Mark) {
-    const area = editor.current
-    if (!area || busy || saved) return
-    const result = formatSelection(area.value, area.selectionStart, area.selectionEnd, mark)
-    change({ body: result.body })
-    setLink(null)
-    requestAnimationFrame(() => {
-      area.focus()
-      area.setSelectionRange(result.start, result.end)
-      if (mark === "link" && result.start === result.end) suggest(area)
+    const view = editor.current
+    if (!view || busy || saved) return
+    const { from, to } = view.state.selection.main
+    const result = formatSelection(view.state.doc.toString(), from, to, mark)
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: result.body },
+      selection: { anchor: result.start, head: result.end },
+      scrollIntoView: true,
     })
+    view.focus()
+    if (mark !== "link") setLink(null)
   }
   function pick(note: Note) {
-    if (!fields || !link || !note?.filePath) return
-    const value = "[[" + note.filePath.split("/").pop()!.slice(0, -3) + "]]"
-    const position = link.start + value.length
-    change({ body: fields.body.slice(0, link.start) + value + fields.body.slice(link.end) })
-    setLink(null)
-    requestAnimationFrame(() => {
-      editor.current?.focus()
-      editor.current?.setSelectionRange(position, position)
-    })
+    if (!link || !note?.filePath) return
+    replace(link.start, link.end, cite(note))
+  }
+  function keydown(e: KeyboardEvent) {
+    if (e.isComposing) return false
+    const key = e.key.toLowerCase()
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+      if (key === "b" || key === "i") {
+        applyMark(key === "b" ? "bold" : "italic")
+        return true
+      }
+      if (key === "enter") {
+        title.current?.form?.requestSubmit()
+        e.stopPropagation()
+        return true
+      }
+    }
+    if (!choices.length) return false
+    if (e.key === "Escape") {
+      setLink(null)
+      return true
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      setActive((active + (e.key === "ArrowUp" ? -1 : 1) + choices.length) % choices.length)
+      return true
+    }
+    if (e.key === "Enter") {
+      pick(choices[active])
+      return true
+    }
+    return false
+  }
+  async function attach(files: File[]) {
+    if (!local || busy || saved) return
+    try {
+      for (const item of files) {
+        if (item.size > 12 * 1024 * 1024) throw new Error("Attachments can be up to 12 MB.")
+        const data = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(String(reader.result).split(",")[1])
+          reader.onerror = () => reject(new Error("Cannot read attachment."))
+          reader.readAsDataURL(item)
+        })
+        const result = await request<{ markdown: string }>("attachment", { name: item.name, data })
+        const sel = editor.current?.state.selection.main
+        if (sel) replace(sel.from, sel.to, result.markdown + "\n")
+      }
+    } catch (e) {
+      setMessage((e as Error).message)
+    }
   }
   async function submit(event: SubmitEvent) {
     event.preventDefault()
-    if (!fields || stale || busy || saved) return
+    if (!fields || stale || busy || saved || saving) return
+    if (!fields.body.trim()) {
+      setMessage("Write a few words before saving.")
+      editor.current?.focus()
+      return
+    }
     const now = new Date()
     const date = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
       .toISOString()
@@ -165,6 +304,7 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
       setDraft("")
       setSaved(true)
       setMessage("Saved. Refreshing notes…")
+      title.current?.closest("dialog")?.close()
     } catch (error) {
       setMessage((error as Error).message)
     } finally {
@@ -183,6 +323,22 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
       }}
     >
       <h2 id="dialog-title">{file ? "Edit note" : "New note"}</h2>
+      {!file && fields && !fields.body && (
+        <div class="template-picks">
+          {Object.entries(templates).map(([label, body]) => (
+            <button
+              type="button"
+              onClick={() => {
+                change({ body })
+                title.current?.focus()
+              }}
+            >
+              <FilePlus2 />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {!fields ? (
         <p role="status">{message || "Opening note…"}</p>
       ) : (
@@ -214,53 +370,90 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
                     <Icon />
                   </button>
                 ))}
+                {local && (
+                  <>
+                    <button
+                      type="button"
+                      title="Attach an image or PDF"
+                      aria-label="Attach an image or PDF"
+                      onClick={() => picker.current?.click()}
+                    >
+                      <Paperclip />
+                    </button>
+                    <input
+                      hidden
+                      type="file"
+                      multiple
+                      ref={picker}
+                      accept="image/png,image/jpeg,image/gif,image/webp,application/pdf"
+                      onChange={(e) => {
+                        attach(Array.from(e.currentTarget.files ?? []))
+                        e.currentTarget.value = ""
+                      }}
+                    />
+                  </>
+                )}
+                <button
+                  type="button"
+                  class="source-toggle"
+                  title={raw ? "Show live formatting" : "Show raw Markdown"}
+                  aria-label="Raw Markdown"
+                  aria-pressed={raw}
+                  onClick={() => setRaw(!raw)}
+                >
+                  <Code />
+                </button>
               </div>
-              <textarea
-                aria-label="Note"
-                ref={editor}
-                name="body"
-                value={fields.body}
-                required
-                rows={7}
-                aria-autocomplete="list"
-                aria-controls={choices.length ? "link-list" : undefined}
-                aria-activedescendant={choices.length ? "choice-" + active : undefined}
-                placeholder="Start writing…"
-                onInput={(e) => {
-                  change({ body: e.currentTarget.value })
-                  suggest(e.currentTarget)
-                }}
-                onClick={(e) => suggest(e.currentTarget)}
-                onBlur={() => setLink(null)}
-                onKeyDown={(e) => {
-                  if (e.isComposing) return
-                  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
-                    const key = e.key.toLowerCase()
-                    if (key === "b" || key === "i") {
-                      e.preventDefault()
-                      applyMark(key === "b" ? "bold" : "italic")
-                      return
-                    }
-                  }
-                  if (!choices.length) return
-                  if (e.key === "Escape") {
-                    e.preventDefault()
-                    setLink(null)
-                  }
-                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                    e.preventDefault()
-                    setActive(
-                      (active + (e.key === "ArrowUp" ? -1 : 1) + choices.length) % choices.length,
-                    )
-                  }
-                  if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
-                    e.preventDefault()
-                    pick(choices[active])
-                  }
-                  if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) setLink(null)
+              <Editor
+                editor={editor}
+                text={fields.body}
+                raw={raw}
+                keydown={keydown}
+                blur={() => setLink(null)}
+                attach={attach}
+                change={(body, caret) => {
+                  if (body !== latest.current?.body) change({ body })
+                  setLink(linkSuggestions(body, caret))
+                  setActive(0)
                 }}
               />
             </div>
+            {!choices.length && !!related.length && (
+              <>
+                {resurfaced && (
+                  <div class="memory">
+                    <b>From {resurfaced.title}</b> {highlight(resurfaced).slice(0, 145)}
+                  </div>
+                )}
+                <div class="writing-links">
+                  <span>Link to</span>
+                  {related.map(({ note, hit }) => (
+                    <button
+                      type="button"
+                      title={hit ? "Link this mention" : "Insert a link"}
+                      onClick={() => {
+                        const sel = editor.current?.state.selection.main
+                        if (!sel) return
+                        const match =
+                          hit &&
+                          fields.body.slice(hit.from, hit.to).toLowerCase() ===
+                            note.title.toLowerCase()
+                            ? hit
+                            : null
+                        replace(
+                          match?.from ?? sel.from,
+                          match?.to ?? sel.to,
+                          cite(note, match ? fields.body.slice(match.from, match.to) : note.title),
+                        )
+                      }}
+                    >
+                      <Link2 />
+                      {note.title}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             {!!choices.length && (
               <div class="suggestions" id="link-list" role="listbox" aria-label="Link to note">
                 {choices.map((n, i) => (
@@ -310,11 +503,12 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
               <span>{draft}</span>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || saving}
                 onClick={() => {
                   if (confirm("Discard this browser draft? Your saved note will stay unchanged.")) {
                     if (key) remember(key)
                     setFields(base)
+                    setAuto("")
                     setDraft("")
                     setMessage("")
                     onDraft()
@@ -331,12 +525,20 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
                 ? "The file changed since this draft. Copy your edits, then discard the draft to see the latest version."
                 : message ||
                   (file
-                    ? "Keeps the filename and existing links."
+                    ? saving
+                      ? "Saving…"
+                      : auto === "conflict"
+                        ? "Automatic save paused. Review your draft."
+                        : draft === "Draft restored"
+                          ? "Review before saving."
+                          : draft
+                            ? "Changes save automatically."
+                            : auto || "Changes save automatically."
                     : local
                       ? "Type [[ to link a note."
                       : "Download a Markdown file to add to your local vault.")}
             </p>
-            <button class="primary" disabled={busy || saved || stale}>
+            <button class="primary" disabled={busy || saving || saved || stale}>
               {saved
                 ? "Saved"
                 : busy

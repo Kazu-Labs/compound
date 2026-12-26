@@ -3,6 +3,7 @@ import path from "node:path"
 import { prepareNote } from "./note.mjs"
 import { Mutex } from "async-mutex"
 import { maxBytes, noteKey, VaultError, vaultRequest } from "./vault.mjs"
+import { ask } from "./ask.mjs"
 import { walkContent } from "./lib.mjs"
 
 const writes = new Mutex()
@@ -52,7 +53,18 @@ export async function captureRequest(req, res, { port, directory }) {
     }
     const input = JSON.parse(data)
     if (vault) {
-      const result = await writes.runExclusive(() => vaultRequest(directory, input))
+      let result
+      if (input.action === "ask") {
+        try {
+          result = await ask(input)
+        } catch (error) {
+          throw new VaultError(
+            error.message === "fetch failed"
+              ? "Could not reach your model. Check that the server is running."
+              : error.message,
+          )
+        }
+      } else result = await writes.runExclusive(() => vaultRequest(directory, input))
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" })
       return res.end(JSON.stringify(result))
     }

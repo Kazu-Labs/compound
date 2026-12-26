@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Save to Compound</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        width: 310px;
+        padding: 22px;
+        font: 14px/1.45 system-ui;
+        background: light-dark(#fffefd, #201f1d);
+        color: light-dark(#292825, #efede8);
+      }
+      h1 {
+        font: 500 26px Georgia;
+        margin: 0 0 12px;
+        letter-spacing: -0.7px;
+      }
+      label {
+        display: grid;
+        gap: 5px;
+        font-size: 13px;
+        font-weight: 550;
+        margin-top: 14px;
+      }
+      select,
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+        border: 1px solid #8886;
+        border-radius: 8px;
+        background: transparent;
+        padding: 9px;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      button {
+        margin-top: 16px;
+        color: white;
+        background: #af4826;
+        border: 0;
+        cursor: pointer;
+        font-weight: 550;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+      p {
+        overflow-wrap: anywhere;
+        margin: 6px 0;
+      }
+      small {
+        display: block;
+        opacity: 0.8;
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Clip to Compound</h1>
+    <p id="title">Reading page…</p>
+    <form>
+      <label
+        >Save<select id="kind">
+          <option value="selection">Selected text</option>
+          <option value="article">Article text</option>
+          <option value="link">Just the link</option>
+        </select></label
+      >
+      <label
+        >Local Compound port<input
+          type="number"
+          min="1"
+          max="65535"
+          value="8080"
+          required
+          id="port"
+      /></label>
+      <small
+        >Open Compound first. Use 18764 for the desktop app or the port shown in your
+        terminal.</small
+      >
+      <button disabled>Review in Compound →</button>
+      <p role="status"></p>
+    </form>
+    <script src="popup.js"></script>
+  </body>
+</html>

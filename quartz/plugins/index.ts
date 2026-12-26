@@ -33,7 +33,16 @@ export function getStaticResourcesFromPlugins(ctx: BuildCtx) {
       script: `
         const socket = new WebSocket('${wsUrl}')
         // reload(true) ensures resources like images and scripts are fetched again in firefox
-        socket.addEventListener('message', () => document.location.reload(true))
+        socket.addEventListener('message', () => {
+          if (document.querySelector('.quick.capture')) return
+          const editor = document.querySelector('dialog[open]:has(.capture, .task-list, .work, .editor, .ask)')
+          if (!editor) return document.location.reload(true)
+          // A save or attachment must not interrupt typing or reset the cursor.
+          if (!editor.dataset.pendingReload) {
+            editor.dataset.pendingReload = "true"
+            editor.addEventListener('close', () => document.location.reload(true), {once:true})
+          }
+        })
       `,
     })
   }

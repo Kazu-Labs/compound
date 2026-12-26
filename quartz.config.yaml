@@ -9,6 +9,8 @@ configuration:
   locale: en-US
   baseUrl: localhost:8080
   ignorePatterns:
+    - "**/[Pp][Rr][Ii][Vv][Aa][Tt][Ee]/**"
+    - "**/[Tt][Ee][Mm][Pp][Ll][Aa][Tt][Ee][Ss]/**"
     - private
     - private/**
     - templates

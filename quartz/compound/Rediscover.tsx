@@ -1,3 +1,4 @@
+import { Digest, Mentions } from "./Digest"
 import { useEffect, useMemo, useState } from "preact/hooks"
 import { ArrowRight, CalendarDays, Link2, History, CalendarRange } from "lucide-preact"
 import type { Note } from "./library"
@@ -59,7 +60,7 @@ export function Highlights({ notes, id, stars, today, open }: Props & { open: Op
       )}
       <button onClick={() => open("week")}>
         <CalendarRange />
-        Weekly reflection
+        Weekly digest
       </button>
     </div>
   )
@@ -153,6 +154,9 @@ export function Rediscover({
             {list(revisit)}
           </>
         )}
+        {current && (
+          <Mentions notes={notes} current={current} url={url} today={today} local={!!id} />
+        )}
         <h3>Possible connections</h3>
         {related.length ? (
           related.map((pair) => <Connect key={pair.from.slug} {...{ pair, id, url, today }} />)
@@ -166,7 +170,7 @@ export function Rediscover({
     )
   return (
     <section class="reflection">
-      <h2 id="dialog-title">{review ? "Weekly reflection" : "Today’s note"}</h2>
+      <h2 id="dialog-title">{review ? "Weekly digest" : "Today’s note"}</h2>
       {review ? (
         <>
           <p>
@@ -182,6 +186,7 @@ export function Rediscover({
               ))}
             </div>
           )}
+          <Digest notes={entries} url={url} local={!!id} />
           {entries.length ? (
             list(entries)
           ) : (
@@ -215,35 +220,8 @@ export function Rediscover({
   )
 }
 
-export function QuickCapture({ id, today }: { id: string; today: string }) {
-  useEffect(() => {
-    function close(e: KeyboardEvent) {
-      if (e.key === "Escape") window.close()
-    }
-    window.addEventListener("keydown", close)
-    return () => window.removeEventListener("keydown", close)
-  }, [])
-  return (
-    <section class="quick">
-      <h2>Quick capture</h2>
-      <Entry id={id} today={today} review={false} quick />
-    </section>
-  )
-}
-function Entry({
-  id,
-  today,
-  review,
-  quick,
-}: {
-  id: string
-  today: string
-  review: boolean
-  quick?: boolean
-}) {
-  const key = quick
-    ? "compound.quick." + id
-    : "compound.entry." + id + "." + today + (review ? ".week" : "")
+function Entry({ id, today, review }: { id: string; today: string; review: boolean }) {
+  const key = "compound.entry." + id + "." + today + (review ? ".week" : "")
   const [text, setText] = useState(() => read(key) ?? "")
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
@@ -254,10 +232,10 @@ function Entry({
     try {
       await request("daily", {
         date: today,
-        body: (review ? "## Weekly reflection\n\n" : "") + text.trim(),
+        body: (review ? "## Weekly digest\n\n" : "") + text.trim(),
       })
       remember(key)
-      if (quick) window.close()
+
       setMessage("Saved to today’s note.")
       setText("")
     } catch (error) {
@@ -266,19 +244,9 @@ function Entry({
     }
   }
   return (
-    <form
-      onSubmit={submit}
-      ref={(el) => {
-        if (quick && el && document.activeElement === document.body)
-          el.querySelector("textarea")?.focus()
-      }}
-    >
+    <form onSubmit={submit}>
       <label>
-        {quick
-          ? "Today · " + formatDay(today)
-          : review
-            ? "What will you carry into next week?"
-            : "Add an entry"}
+        {review ? "What will you carry into next week?" : "Add an entry"}
         <textarea
           rows={4}
           autoFocus={!review}
@@ -298,7 +266,7 @@ function Entry({
           }}
         />
       </label>
-      <p role="status">{message || (quick ? "Ctrl or ⌘ + Enter to save · Esc to close" : "")}</p>
+      <p role="status">{message}</p>
       <button class="primary" disabled={busy || !text.trim()}>
         Add to today’s note
       </button>

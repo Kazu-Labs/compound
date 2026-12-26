@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, dialog, globalShortcut, session, shell } = require("electron")
 const { join } = require("node:path")
 const { mkdtempSync, readFileSync, readdirSync } = require("node:fs")
+const { chooseFolder, selectedFolder } = require("./folders.cjs")
 const { start } = require("./runtime.cjs")
 const { updates } = require("./updates.cjs")
 const smoke = process.env.COMPOUND_DESKTOP_SMOKE === "1"
@@ -46,7 +47,7 @@ async function capture() {
   }
   const win = (quick = windowFor({
     width: 530,
-    height: 365,
+    height: 460,
     minWidth: 320,
     minHeight: 320,
     show: false,
@@ -88,9 +89,64 @@ async function run() {
   main = windowFor({ width: 1200, height: 820, minWidth: 360, minHeight: 480, show: !smoke })
   main.on("closed", () => app.quit())
   await main.loadFile(join(__dirname, "loading.html"))
-  const notebook = await start(profile, bundle, (c) => {
-    child = c
-  })
+  let selected
+  try {
+    selected = await selectedFolder(profile)
+  } catch {
+    const { response } = await dialog.showMessageBox({
+      type: "warning",
+      message: "The selected folder is unavailable.",
+      detail:
+        "Reconnect the drive or make your synced folder available offline. You can also switch to the built-in notebook.",
+      buttons: ["Quit", "Use built-in notebook"],
+      cancelId: 0,
+    })
+    if (!response) {
+      app.quit()
+      return
+    }
+    await chooseFolder(profile, null)
+  }
+  async function switchFolder(builtin) {
+    try {
+      let folder = null
+      if (!builtin) {
+        const result = await dialog.showOpenDialog(main, {
+          title: "Open a trusted Markdown folder",
+          properties: ["openDirectory"],
+        })
+        if (result.canceled) return
+        folder = result.filePaths[0]
+      }
+      const { response } = await dialog.showMessageBox(main, {
+        type: "question",
+        message: folder ? "Open this folder in place?" : "Return to the built-in notebook?",
+        detail:
+          (folder
+            ? folder +
+              "\n\nOnly open trusted notes. Edits save directly here. For iCloud, OneDrive or Dropbox, keep files available offline and avoid simultaneous edits.\n\n"
+            : "") +
+          "Save pending changes first. Compound will restart. Your other notebook stays where it is.",
+        buttons: ["Cancel", "Switch and restart"],
+        defaultId: 0,
+        cancelId: 0,
+      })
+      if (response !== 1) return
+      await chooseFolder(profile, folder)
+      app.relaunch()
+      app.quit()
+    } catch (e) {
+      notify(e.message)
+    }
+  }
+  const notebook = await start(
+    profile,
+    bundle,
+    (c) => {
+      child = c
+    },
+    selected,
+  )
   child.once("exit", () =>
     fail(new Error("The local notebook stopped. Reopen Compound to restart it.")),
   )
@@ -112,7 +168,7 @@ async function run() {
       },100)
     })`)
     await win.webContents.executeJavaScript('document.querySelector(".quick form").requestSubmit()')
-    const dir = join(notebook.content, "daily")
+    const dir = join(notebook.content, "inbox")
     for (let i = 0; i < 100; i++) {
       await new Promise((resolve) => setTimeout(resolve, 100))
       try {
@@ -143,6 +199,12 @@ async function run() {
           registerAccelerator: !registered,
           click: () => capture().catch(fail),
         },
+        {
+          label: "Open Markdown folder…",
+          accelerator: "CommandOrControl+O",
+          click: () => switchFolder(false),
+        },
+        { label: "Use built-in notebook", enabled: !!selected, click: () => switchFolder(true) },
         {
           label: "Show notes folder",
           click: async () => {

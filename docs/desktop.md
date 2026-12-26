@@ -44,8 +44,9 @@ and stores drafts and visit dates in its own browser profile.
 ## Quick capture
 
 Leave Compound running, even when minimized. From another app press **Ctrl+Shift+Space**
-(**⌘+Shift+Space** on Mac). Press **Ctrl+Enter** or **⌘+Enter** to save to today's daily
-note and close the capture window. **Esc** closes it and keeps the draft on this device.
+(**⌘+Shift+Space** on Mac). Press **Ctrl+Enter** or **⌘+Enter** to save and close the window.
+The development version saves a separate file in **Inbox**. In v0.5.0 it appends to today’s daily log.
+Choose **Today** in the development build to keep adding entries to a daily log. **Esc** closes it and keeps the draft on this device.
 If another app or your desktop environment reserves the shortcut, use **Compound → Quick capture**.
 
 ## Updates
@@ -82,3 +83,21 @@ Distribution requires separate release approval. Sign and notarize production bu
 updates against an earlier signed installation, and include the installer, update metadata
 and block maps. When combining Mac builds, include both architecture-specific ZIP entries in
 the same `latest-mac.yml`.
+
+## Signed development builds
+
+The development build supports [opening your own folder](development.md#move-in-with-existing-notes).
+The published v0.5.0 installers remain unsigned.
+
+For a signed build, prepare the engine as above and use `npm run package:signed` from
+`desktop/` on the target OS. Supply credentials through a secure build environment.
+Never commit certificates, API keys or passwords.
+
+- On macOS, set `CSC_LINK` and `CSC_KEY_PASSWORD` for a Developer ID Application certificate,
+  plus `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`. The build requests app
+  notarization, verifies the app signature and stapled ticket, and checks the signed disk image.
+- On Windows, set `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` for a code-signing certificate.
+  The build checks the installed executable and NSIS installer with Authenticode.
+
+The command fails when credentials are missing or verification fails. It never publishes.
+Run `npm run smoke` and check installation and updates on a clean machine before distributing.

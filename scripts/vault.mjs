@@ -1,8 +1,19 @@
+import { captureText, unfinished } from "./workflows.mjs"
 import { createHash, randomUUID } from "node:crypto"
-import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
+import { readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { slugifyFilePath } from "@quartz-community/utils/path"
 import { isMap, parseDocument } from "yaml"
+import {
+  dailyBackup,
+  safeFolder,
+  storage,
+  snapshot,
+  records,
+  readRecord,
+  restored,
+} from "./snapshots.mjs"
+import { attach } from "./attachments.mjs"
 import { walkContent } from "./lib.mjs"
 import { collections, prepareNote, wikiLinks } from "./note.mjs"
 
@@ -41,21 +52,6 @@ function inventory(root) {
 export function noteKey(file) {
   return slugifyFilePath(path.basename(file)).normalize("NFC").toLowerCase()
 }
-async function safeFolder(root, parts) {
-  let directory = root
-  for (const part of parts) {
-    directory = path.join(directory, part)
-    try {
-      await mkdir(directory, { mode: 0o700 })
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error
-    }
-    if ((await realpath(directory)) !== directory)
-      throw new VaultError("Choose a folder without symbolic links.")
-  }
-  return directory
-}
-
 async function source(root, file) {
   const name = path.join(root, file)
   if ((await realpath(name)) !== name) throw new VaultError("Cannot open a symbolic link.")
@@ -121,13 +117,23 @@ function edited(text, input, previous) {
   return text.includes("\r\n") ? result.replaceAll("\n", "\r\n") : result
 }
 
+function undoEdit(file, id, text, label = "Changes saved") {
+  return id
+    ? { action: "recover", kind: "history", file, id, revision: hash(text), label }
+    : undefined
+}
 async function replace(root, file, text, revision) {
   const target = path.join(root, file)
   const temp = path.join(path.dirname(target), "." + randomUUID() + ".tmp")
   try {
     await writeFile(temp, text, { flag: "wx", mode: (await stat(target)).mode })
+    const before = await source(root, file)
+    if (hash(before) !== revision) throw conflict()
+    if (before === text) return
+    const id = await snapshot(root, file, before)
     if (hash(await source(root, file)) !== revision) throw conflict()
     await rename(temp, target)
+    return id
   } finally {
     await rm(temp, { force: true })
   }
@@ -168,7 +174,7 @@ async function pristine(root, files) {
 }
 
 async function recovery(root, entries) {
-  const dir = await safeFolder(path.dirname(root), [".compound", "recovery"])
+  const dir = await storage(root, "recovery")
   const name = "before-" + Date.now() + "-" + randomUUID().slice(0, 8) + ".json"
   await writeFile(path.join(dir, name), JSON.stringify({ format, entries }), {
     flag: "wx",
@@ -253,7 +259,148 @@ export async function vaultRequest(directory, input) {
   switch (input.action) {
     case "info": {
       const id = hash(root + ":" + (await stat(root)).birthtimeMs)
-      return { id, examples: (await pristine(root, files)).length }
+      let backupWarning = ""
+      try {
+        await dailyBackup(root, () => vaultRequest(root, { action: "backup" }))
+      } catch {
+        backupWarning = "Automatic backup unavailable. Copy your notes folder to keep a backup."
+      }
+      return {
+        id,
+        external: !!process.env.COMPOUND_EXTERNAL,
+        examples: (await pristine(root, files)).length,
+        backupWarning,
+      }
+    }
+    case "capture": {
+      let item
+      try {
+        item = captureText(input)
+      } catch {
+        throw new VaultError("Enter a thought or a valid web address, up to 100,000 characters.")
+      }
+      const { file, markdown } = item
+      await safeFolder(root, ["inbox"])
+      await writeFile(path.join(root, file), markdown, { flag: "wx", mode: 0o600 })
+      return {
+        file,
+        undo: { action: "trash", file, revision: hash(markdown), label: "Saved to Inbox" },
+      }
+    }
+    case "move": {
+      const { file, collection, revision } = input
+      const previous = typeof file === "string" ? file.split("/")[0] : ""
+      const allowed = (name) => collections.includes(name) && name !== "daily"
+      if (
+        !validPath(file) ||
+        !files.includes(file) ||
+        !allowed(previous) ||
+        file.split("/").length !== 2 ||
+        !allowed(collection) ||
+        previous === collection
+      )
+        throw new VaultError("Choose another collection.")
+      const target = collection + "/" + path.basename(file)
+      if (files.some((f) => f !== file && noteKey(f) === noteKey(target)))
+        throw new VaultError("Another note has this filename.")
+      const text = await source(root, file)
+      if (hash(text) !== revision || hidden(parseNote(text, file).meta)) throw conflict()
+      await safeFolder(root, [collection])
+      await snapshot(root, file, text)
+      // An interrupted move may leave two copies. Never overwrite the destination.
+      await writeFile(path.join(root, target), text, { flag: "wx", mode: 0o600 })
+      if (
+        hash(await source(root, file)) !== revision ||
+        hash(await source(root, target)) !== revision
+      )
+        throw conflict()
+      await rm(path.join(root, file))
+      return {
+        file: target,
+        undo: { action: "move", file: target, collection: previous, revision, label: "Note moved" },
+      }
+    }
+    case "complete": {
+      const { file, revision, offset } = input
+      if (!files.includes(file) || !validPath(file))
+        throw new VaultError("This task is unavailable.")
+      const text = await source(root, file)
+      if (
+        hash(text) !== revision ||
+        hidden(parseNote(text, file).meta) ||
+        !unfinished(text).some((task) => task.offset === offset)
+      )
+        throw conflict()
+      const next = text.slice(0, offset) + "x" + text.slice(offset + 1)
+      const id = await replace(root, file, next, revision)
+      return { file, revision: hash(next), undo: undoEdit(file, id, next, "Task completed") }
+    }
+    case "tasks":
+    case "taskList": {
+      const digest = input.action === "tasks"
+      const chosen = input.files ? new Set(input.files) : null
+      const scope = files.filter((f) => (!chosen || chosen.has(f)) && validPath(f))
+      const items = []
+      for (let i = 0; i < scope.length; i += 16) {
+        const batch = await Promise.all(
+          scope.slice(i, i + 16).map(async (file) => {
+            const text = await source(root, file)
+            if (!text.includes("[ ]") || hidden(parseNote(text, file).meta)) return []
+            const revision = hash(text)
+            return unfinished(text).map(({ task, offset }) =>
+              digest ? { file, task: task.slice(0, 180) } : { file, task, offset, revision },
+            )
+          }),
+        )
+        items.push(...batch.flat())
+        if (digest && items.length >= 20) return items.slice(0, 20)
+      }
+      return items
+    }
+
+    case "attachment":
+      try {
+        return await attach(root, input)
+      } catch {
+        throw new VaultError(
+          "Choose a PNG, JPG, GIF, WebP or PDF up to 12 MB and check folder permissions.",
+        )
+      }
+    case "records":
+      if (input.kind === "history") await vaultRequest(root, { action: "open", file: input.file })
+      return records(root, input.kind, input.file)
+    case "record":
+    case "recover": {
+      const { kind, id } = input
+      if (kind === "history") await vaultRequest(root, { action: "open", file: input.file })
+      const copy = await readRecord(root, kind, input.file, id)
+      if (kind === "backups" && input.action === "record") return copy
+      const { file, text } = copy
+      if (!validPath(file) || typeof text !== "string" || hidden(parseNote(text, file).meta))
+        throw new VaultError("Invalid saved note.")
+      if (input.action === "record") return { file, text }
+      if (kind === "history" && file === input.file && files.includes(file)) {
+        const now = await source(root, file)
+        if (hidden(parseNote(now, file).meta) || hash(now) !== input.revision) throw conflict()
+        await replace(root, file, text, input.revision)
+      } else if (kind === "trash") {
+        if (files.some((f) => noteKey(f) === noteKey(file)))
+          throw new VaultError("Another note uses this name. Rename it before restoring.", 409)
+        await safeFolder(root, file.split("/").slice(0, -1))
+        await writeFile(path.join(root, file), text, { flag: "wx", mode: 0o600 })
+        await restored(root, id)
+      } else throw new VaultError("Unable to restore this copy.")
+      return { file }
+    }
+    case "trash": {
+      const { file, revision } = input
+      if (!validPath(file) || !files.includes(file)) throw new VaultError("Note unavailable.")
+      const text = await source(root, file)
+      if (hidden(parseNote(text, file).meta) || hash(text) !== revision) throw conflict()
+      const id = await snapshot(root, file, text, true)
+      if (hash(await source(root, file)) !== revision) throw conflict()
+      await rm(path.join(root, file))
+      return { file, id, undo: { action: "recover", kind: "trash", id, label: "Moved to Trash" } }
     }
     case "fresh": {
       const examples = await pristine(root, files)
@@ -317,8 +464,8 @@ export async function vaultRequest(directory, input) {
         { file, date, title: previous.title, tags: previous.tags, body },
         previous,
       )
-      await replace(root, file, next, hash(text))
-      return { file }
+      const id = await replace(root, file, next, hash(text))
+      return { file, undo: undoEdit(file, id, next) }
     }
     case "open":
     case "edit": {
@@ -334,8 +481,9 @@ export async function vaultRequest(directory, input) {
         return { title, tags, body, revision }
       }
       if (revision !== input.revision) throw conflict()
-      await replace(root, file, edited(text, input, previous), revision)
-      return { file }
+      const next = edited(text, input, previous)
+      const id = await replace(root, file, next, revision)
+      return { file, revision: hash(next), undo: undoEdit(file, id, next) }
     }
     case "backup": {
       const entries = []

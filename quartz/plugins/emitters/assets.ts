@@ -19,12 +19,19 @@ function getPageTypeExtensions(ctx: BuildCtx): Set<string> {
   return extensions
 }
 
+// Opening a folder does not make scripts or unrelated files web assets.
+function allowed(fp: FilePath) {
+  return (
+    !process.env.COMPOUND_EXTERNAL ||
+    /\.(png|jpe?g|gif|webp|pdf|avif|mp3|wav|mp4|webm|ogg)$/i.test(fp)
+  )
+}
 const filesToCopy = async (argv: Argv, cfg: QuartzConfig, excludeExtensions: Set<string>) => {
   const excludePatterns = ["**/*.md", ...cfg.configuration.ignorePatterns]
   for (const ext of excludeExtensions) {
     excludePatterns.push(`**/*${ext}`)
   }
-  return await glob("**", argv.directory, excludePatterns)
+  return (await glob("**", argv.directory, excludePatterns)).filter(allowed)
 }
 
 const copyFile = async (argv: Argv, fp: FilePath) => {
@@ -54,7 +61,7 @@ export const Assets: QuartzEmitterPlugin = () => {
       const excludeExtensions = getPageTypeExtensions(ctx)
       for (const changeEvent of changeEvents) {
         const ext = path.extname(changeEvent.path)
-        if (ext === ".md" || excludeExtensions.has(ext)) continue
+        if (!allowed(changeEvent.path) || ext === ".md" || excludeExtensions.has(ext)) continue
 
         if (changeEvent.type === "add" || changeEvent.type === "change") {
           yield copyFile(ctx.argv, changeEvent.path)

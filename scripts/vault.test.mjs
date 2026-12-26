@@ -162,3 +162,124 @@ test("a confirmed connection appends once and never changes the target", async (
   assert.equal(await get(target), "My books")
   await assert.rejects(run("connect", { file, target: "../unsafe.md", date }))
 })
+
+test("history uses revision checks, restores exact contents and keeps the replaced version", async (t) => {
+  const { run, get, put } = await setup(t)
+  await put(file, "Before\r\n")
+  const opened = await run("open", { file })
+  const { revision } = await run("edit", { ...opened, file, body: "After", date })
+  const target = { file, kind: "history" }
+  const [{ id }] = await run("records", target)
+  assert.equal((await run("record", { ...target, id })).text, "Before\r\n")
+  await assert.rejects(run("recover", { ...target, id, revision: opened.revision }), /changed/)
+  await run("recover", { ...target, id, revision })
+  assert.equal(await get(file), "Before\r\n")
+  assert.equal((await run("records", target)).length, 2)
+  await assert.rejects(run("record", { ...target, id: "../other.json" }), /Invalid/)
+})
+test("trash refuses conflicting files, works in nested folders and restores once", async (t) => {
+  const { run, get, put } = await setup(t)
+  await put(file, "Original")
+  const { revision } = await run("open", { file })
+  await assert.rejects(run("trash", { file, revision: "old" }), /changed/)
+  const { id } = await run("trash", { file, revision })
+  await assert.rejects(get(file), { code: "ENOENT" })
+  const kind = "trash"
+  assert.equal((await run("records", { kind }))[0].file, file)
+  await put("projects/idea.md", "Other")
+  await assert.rejects(run("recover", { kind, id }), /uses this name/)
+  const second = await run("open", { file: "projects/idea.md" })
+  await run("trash", { file: "projects/idea.md", revision: second.revision })
+  await run("recover", { kind, id })
+  assert.equal(await get(file), "Original")
+  await assert.rejects(run("record", { kind, id }))
+})
+test("daily backups and digest tasks omit private folders, drafts and code examples", async (t) => {
+  const { run, put } = await setup(t)
+  const text = "- [ ] One task\n- [x] Done\n```\n- [ ] Code\n```"
+  await put(file, text)
+  await put("private/secret.md", text)
+  await put("draft.md", "---\ndraft: true\n---\n" + text)
+  assert.deepEqual(await run("tasks", { files: [file, "private/secret.md", "draft.md"] }), [
+    { file, task: "One task" },
+  ])
+  await run("info")
+  await run("info")
+  const kind = "backups"
+  const list = await run("records", { kind })
+  assert.equal(list.length, 1)
+  assert.deepEqual((await run("record", { kind, id: list[0].id })).entries, [{ file, text }])
+})
+test("attachments choose the extension from file contents and isolate unsafe filenames", async (t) => {
+  const { run, get } = await setup(t)
+  const name = "../danger](x).png"
+  const data = Buffer.from("%PDF-1.5\n").toString("base64")
+  const { markdown } = await run("attachment", { name, data })
+  const path = markdown.match(/^\[[^\]]*\]\((attachments\/[a-z0-9-]+\.pdf)\)$/)[1]
+  assert.equal(await get(path), "%PDF-1.5\n")
+  await assert.rejects(run("attachment", { name, data: "SGVsbG8=" }), /Choose a PNG/)
+})
+
+test("Inbox gives duplicate captures independent filenames and retains source metadata", async (t) => {
+  const { run, get } = await setup(t)
+  const payload = {
+    body: "A thought",
+    date,
+    source: "https://example.org/read",
+    title: "An article",
+  }
+  const first = await run("capture", payload)
+  const second = await run("capture", payload)
+  assert.notEqual(first.file, second.file)
+  assert.match(first.file, /^inbox\/capture-/)
+  const raw = await get(first.file)
+  assert.equal(parse(raw.split("---")[1]).source, payload.source)
+  await assert.rejects(run("capture", { ...payload, source: "file:///test" }))
+  await run(first.undo.action, first.undo)
+  await assert.rejects(get(first.file), { code: "ENOENT" })
+  assert.equal(await get(second.file), raw)
+})
+test("moves and their undo preserve Markdown, prevent path escapes and detect changes", async (t) => {
+  const { run, put, get } = await setup(t)
+  await put(file, "A thought\r\n")
+  const { revision } = await run("open", { file })
+  for (const collection of ["private", "../other", "daily", "notes"])
+    await assert.rejects(run("move", { file, revision, collection }))
+  const moved = await run("move", { file, revision, collection: "projects" })
+  assert.equal(await get(moved.file), "A thought\r\n")
+  await assert.rejects(get(file), { code: "ENOENT" })
+  await run(moved.undo.action, moved.undo)
+  assert.equal(await get(file), "A thought\r\n")
+  await put(file, "Newer")
+  await assert.rejects(run("move", { file, revision, collection: "archive" }), /changed/)
+})
+test("an edit, trash action or task completion returns a revision-safe undo", async (t) => {
+  const { run, put, get } = await setup(t)
+  const raw =
+    "---\r\ntitle: Test\r\n---\r\n- [ ] Keep\r\n~~~\r\n- [ ] Code\r\n~~~\r\n1. [ ] Pick\r\n"
+  await put(file, raw)
+  await put("private/no.md", "- [ ] Hidden")
+  await put("notes/draft.md", "---\ndraft: true\n---\n- [ ] Draft")
+  const tasks = await run("taskList")
+  assert.deepEqual(
+    tasks.map((t) => t.task),
+    ["Keep", "Pick"],
+  )
+  await assert.rejects(run("complete", { ...tasks[0], offset: 0 }), /changed/)
+  const { undo } = await run("complete", tasks[1])
+  assert.equal(await get(file), raw.replace("[ ] Pick", "[x] Pick"))
+  await assert.rejects(run("complete", tasks[0]), /changed/)
+  await run(undo.action, undo)
+  assert.equal(await get(file), raw)
+  const edited = await run("edit", { ...(await run("open", { file })), body: "New", file, date })
+  await run(edited.undo.action, edited.undo)
+  const trashed = await run("trash", { file, revision: tasks[0].revision })
+  await run(trashed.undo.action, trashed.undo)
+  assert.equal(await get(file), raw)
+})
+test("the unified task list goes beyond the weekly digest limit", async (t) => {
+  const { run, put } = await setup(t)
+  await put(file, "- [ ] Task\n".repeat(43))
+  assert.equal((await run("taskList")).length, 43)
+  assert.equal((await run("tasks", { files: [file] })).length, 20)
+})

@@ -64,8 +64,12 @@ async function prepare(profile, bundle) {
   return { cwd, content }
 }
 
-async function start(profile, bundle, onSpawn) {
-  const { cwd, content } = await prepare(profile, bundle)
+async function start(profile, bundle, onSpawn, external = null) {
+  const prepared = await prepare(profile, bundle)
+  const cwd = prepared.cwd
+  const content = external || prepared.content
+  const state = join(profile, "Recovery")
+  if (external) await mkdir(state, { recursive: true, mode: 0o700 })
   const port = await freePort(18764)
   const wsPort = await freePort(18765 === port ? 0 : 18765)
   const url = "http://127.0.0.1:" + port + "/"
@@ -77,7 +81,7 @@ async function start(profile, bundle, onSpawn) {
       "--capture",
       "--desktop",
       "--directory",
-      "../../Notebook/content",
+      content.replaceAll("\\", "/"),
       "--port",
       String(port),
       "--wsPort",
@@ -85,7 +89,12 @@ async function start(profile, bundle, onSpawn) {
     ],
     {
       cwd,
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+      env: {
+        ...process.env,
+        ELECTRON_RUN_AS_NODE: "1",
+        COMPOUND_EXTERNAL: external ? "1" : "",
+        COMPOUND_STATE_DIR: external ? state : "",
+      },
       stdio: ["ignore", "inherit", "inherit", "ipc"],
     },
   )

@@ -1,3 +1,4 @@
+import { interpret } from "./find"
 export type Note = {
   slug: string
   title: string
@@ -28,19 +29,26 @@ export function library(index: Record<string, Note>, dates: Record<string, strin
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.title.localeCompare(b.title))
 }
 
-export function matches(notes: Note[], query: string) {
-  const terms = query.toLowerCase().trim().split(/\s+/)
+export function matches(notes: Note[], query: string, today?: string) {
+  const parsed = interpret(query, today)
+  if (parsed.start)
+    notes = notes.filter(
+      (n) => !!n.date && n.date.slice(0, 10) >= parsed.start && n.date.slice(0, 10) <= parsed.end,
+    )
+  const terms = parsed.query.split(/\s+/)
   if (!terms[0]) return notes
-  const phrase = terms.filter((term) => !term.startsWith("#")).join(" ")
+  const phrase = terms.filter((term) => !term.startsWith("#") && !term.startsWith("in:")).join(" ")
   const exact: Note[] = []
   const titles: Note[] = []
   const other: Note[] = []
   for (const note of notes) {
     const text = [note.title, note.slug, note.content, ...note.tags].join(" ").toLowerCase()
     const found = terms.every((term) =>
-      term.startsWith("#")
-        ? note.tags.some((tag) => tag.toLowerCase() === term.slice(1))
-        : text.includes(term),
+      term.startsWith("in:")
+        ? collectionOf(note.slug).toLowerCase() === term.slice(3)
+        : term.startsWith("#")
+          ? note.tags.some((tag) => tag.toLowerCase() === term.slice(1))
+          : text.includes(term),
     )
     if (!found) continue
     const title = note.title.toLowerCase()
