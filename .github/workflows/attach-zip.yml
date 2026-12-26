@@ -1,64 +1,35 @@
-name: Stage verified Compound v0.4.0 installers
+name: Verify Compound v0.4.0 assets and stage the browser ZIP
 on:
   push:
     branches: [package-compound-v0.4.0]
 permissions:
-  actions: read
   contents: write
 jobs:
-  stage:
+  verify:
     if: github.repository == 'Kazu-Labs/compound'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    env:
-      GH_REPO: Kazu-Labs/compound
-      GH_TOKEN: ${{ github.token }}
+    timeout-minutes: 10
     steps:
-      - name: Verify the successful main run and download its four original archives
+      - uses: actions/checkout@v7
+        with:
+          ref: 917e86b3297746c189b9beb3a4f230f2618ea780
+          persist-credentials: false
+      - name: Verify browser archive against the tested documentation commit
         run: |
-          test "$(gh api repos/$GH_REPO/actions/runs/51886405651 --jq 'select(.head_branch=="main" and .event=="push" and .conclusion=="success").head_sha')" = daff33380ebea4b66eb60f03fec0089e5160aa26
           mkdir assets
-          for id in 17888391484 17888216144 17887831966 17887494842; do
-            gh api repos/$GH_REPO/actions/artifacts/$id/zip > "$id.zip"
-          done
-          sha256sum -c <<'SUM'
-          5d047e99353593844e340d0df6f2c22150a3087a0734bcde1d5d3a0448fd5866  17888391484.zip
-          8b8b449b6d84faa26e5f1d64e97028fc63e668088cf535846d388fc333a68234  17888216144.zip
-          3cc34d4e5bd8d912f57c18481f9096475127354c594d0c9b1c31c442924772ec  17887831966.zip
-          f45b60e5288b5a77dd93dd4cdeb25e7d2b5f541a67fdb9763d585d13eb0e56c1  17887494842.zip
-          SUM
-          for zip in *.zip; do unzip "$zip" -d "${zip%.zip}"; done
-      - name: Verify packages and combine both Mac update manifests
-        shell: python
+          git archive --format=zip --prefix=Compound/ -o assets/Compound.zip HEAD
+          unzip -tq assets/Compound.zip
+          echo '1add84277db5131cb39ef46ea97ad3d13b9162cbc9831cc862d71ee10678ed53  assets/Compound.zip' | sha256sum -c -
+      - name: Read back the draft and verify all uploaded bytes before attaching checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Kazu-Labs/compound
         run: |
-          import pathlib, base64, hashlib, json, shutil, yaml
-          out = pathlib.Path('assets')
-          for folder in sorted(pathlib.Path('.').glob('1*/')):
-              for path in folder.iterdir():
-                  if path.suffix == '.yml':
-                      info = yaml.safe_load(path.read_text())
-                      assert info['version'] == '0.4.0'
-                      for item in info['files']:
-                          package = folder / item['url']
-                          assert package.parent == folder and package.stat().st_size == item['size']
-                          with package.open('rb') as f:
-                              assert base64.b64encode(hashlib.file_digest(f, 'sha512').digest()).decode() == item['sha512']
-                      dest = out / path.name
-                      if dest.exists():
-                          assert path.name == 'latest-mac.yml'
-                          info['files'].extend(json.loads(dest.read_text())['files'])
-                      dest.write_text(json.dumps(info, indent=2)+'\n')
-                  else:
-                      assert path.name.startswith('Compound-0.4.0-') and not (out / path.name).exists()
-                      shutil.copy(path,out)
-          for ext,count in [('dmg',2),('exe',1),('zip',2),('AppImage',1),('deb',1),('yml',3)]:
-              assert len(list(out.glob('*.'+ext))) == count, ext
-          assert sum(i['url'].endswith('.zip') for i in json.loads((out/'latest-mac.yml').read_text())['files']) == 2
-          for yml in out.glob('*.yml'):
-              yml.write_text(yaml.safe_dump(json.loads(yml.read_text()),sort_keys=False))
-      - name: Upload only to the designated unpublished draft
-        run: |
-          test "$(gh api repos/$GH_REPO/releases/497987757 --jq 'select(.draft).tag_name')" = v0.4.0
+          test "$(gh api repos/$GH_REPO/releases/497987757 --jq 'select(.draft and (.assets|length)==15).tag_name')" = v0.4.0
           cd assets
-          sha256sum *
-          gh release upload v0.4.0 *
+          gh release download v0.4.0
+          sha256sum * > ../SHA256SUMS.txt
+          sha256sum -c ../SHA256SUMS.txt
+          test "$(wc -l < ../SHA256SUMS.txt)" = 16
+          test "$(gh api repos/$GH_REPO/releases/497987757 --jq 'select(.draft).tag_name')" = v0.4.0
+          gh release upload v0.4.0 Compound.zip ../SHA256SUMS.txt
