@@ -27,8 +27,33 @@ jobs:
         run: |
           test "$(gh api repos/$GH_REPO/releases/497987757 --jq 'select(.draft and (.assets|length)==15).tag_name')" = v0.4.0
           cd assets
-          gh release download v0.4.0
-          sha256sum * > ../SHA256SUMS.txt
+          while read -r id hash name; do
+            echo "Verifying $name"
+            for wait in 1 5 10; do
+              if gh api -H "Accept: application/octet-stream" "repos/$GH_REPO/releases/assets/$id" > "$name" && echo "$hash  $name" | sha256sum -c -; then
+                break
+              fi
+              sleep "$wait"
+            done
+            echo "$hash  $name" >> ../SHA256SUMS.txt
+          done <<'FILES'
+          944168721 75319c57fc42f549afc72ee6b67cfec2751b01d7e817be4a63b6aa6132838651 Compound-0.4.0-linux-amd64.deb
+          944168718 60db84d06ee920b8932b7a90670043416d4530fe419f3562784092e5907eceae Compound-0.4.0-linux-x86_64.AppImage
+          944168713 3ac1a6b082db49b330a63dbcc1d8180a466b9cee2c59c84a0cf0d4d8b94c69ca Compound-0.4.0-mac-arm64.dmg
+          944168716 00224fce2ecb077aeea46980933f275f44cd4aa5341622a18640aa06ebd45a06 Compound-0.4.0-mac-arm64.dmg.blockmap
+          944168720 4daadd974858f1311266d323c827bb302d94123482e3fcb1d3d91cb8bc88f8cb Compound-0.4.0-mac-arm64.zip
+          944168762 31faee45ad66a856b2bd781a48b3f730dc43f6a582792a820e571e66351cb610 Compound-0.4.0-mac-arm64.zip.blockmap
+          944168814 3a3e9c1d2063aa4192d1e25c6550771f0b44f2780fe86bb0acda57fd3951458e Compound-0.4.0-mac-x64.dmg
+          944169295 cc56dc05efe0eb4ead7d38384d253090fd485a6873255592f9e5ed32755eefb8 Compound-0.4.0-mac-x64.dmg.blockmap
+          944169384 1bfea285aed8474fffc61a74cb92fac01031a00c34f2b82069e30df7d0ef32ed Compound-0.4.0-mac-x64.zip
+          944169523 db536fa72014224f6783a0020f6dc77456d44aa77f80220030ee815509d7d3a0 Compound-0.4.0-mac-x64.zip.blockmap
+          944169556 b3cf809cc6019d5b43903a0813d7de5554bc0f3d2489ca326dd2725fcdd27784 Compound-0.4.0-win-x64.exe
+          944169590 2d8f55c64218565ce64bb5cc7282f735cf1ebe9c463072da89a62ca15ae8c1d2 Compound-0.4.0-win-x64.exe.blockmap
+          944169625 0dd38a32eb05044a581887b9fe7109219ee5c23cd300bcfe2f1193a63485455b latest-linux.yml
+          944169654 ae1928d368210d15fb209bd4b6d8779c5366546c34ad44836cabe3a456ca4ec8 latest-mac.yml
+          944169686 2d602e0fc5585b499a004a9b4ebf1b3c6d23bda57afe5d83948e962f2dc13284 latest.yml
+          FILES
+          sha256sum Compound.zip >> ../SHA256SUMS.txt
           sha256sum -c ../SHA256SUMS.txt
           test "$(wc -l < ../SHA256SUMS.txt)" = 16
           test "$(gh api repos/$GH_REPO/releases/497987757 --jq 'select(.draft).tag_name')" = v0.4.0
