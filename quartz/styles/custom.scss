@@ -1053,3 +1053,128 @@ body.collapsed #workspace aside {
     margin-top: 0;
   }
 }
+
+#workspace {
+  .highlights {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 16px;
+    button {
+      padding: 9px 11px;
+      border-radius: 10px;
+      gap: 8px;
+      color: var(--darkgray);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    button:first-child {
+      min-width: 0;
+    }
+    button:hover {
+      background: var(--paper);
+      color: var(--secondary);
+    }
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    svg {
+      color: var(--secondary);
+    }
+    + .list-head {
+      margin-top: 28px;
+    }
+  }
+  .reflection {
+    h2 {
+      margin: 0 32px 8px 0;
+      letter-spacing: -0.6px;
+    }
+    h3 {
+      font-size: 15px;
+    }
+    p,
+    small {
+      color: var(--darkgray);
+      font-size: 13px;
+    }
+    .review-list {
+      max-height: 30vh;
+      overflow: auto;
+      margin: 12px 0;
+    }
+    a {
+      padding: 10px;
+      border-radius: 9px;
+      font-weight: 550;
+      overflow-wrap: anywhere;
+    }
+    a:hover {
+      background: var(--paper);
+      color: var(--secondary);
+    }
+    .review-list a,
+    .today-link {
+      justify-content: space-between;
+    }
+    span {
+      min-width: 0;
+    }
+    small {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 400;
+    }
+    .pair,
+    .excerpt {
+      background: var(--paper);
+      border-radius: 12px;
+      margin: 12px 0;
+      padding: 14px;
+      overflow-wrap: anywhere;
+    }
+    .pair a {
+      padding: 4px 0;
+    }
+    .pair button {
+      color: var(--secondary);
+      font-weight: 550;
+      margin-top: 8px;
+      gap: 6px;
+    }
+    .today-link {
+      color: var(--secondary);
+      padding: 12px 0;
+      justify-content: flex-start;
+    }
+    .topics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 12px 0;
+    }
+    .topics a {
+      font-size: 12px;
+      color: var(--secondary);
+      background: var(--active);
+      padding: 5px 9px;
+      border-radius: 20px;
+    }
+    form {
+      margin-top: 16px;
+    }
+  }
+}
+@media (max-width: 600px) {
+  #workspace .highlights {
+    flex-direction: column;
+    align-items: stretch;
+    button {
+      padding: 6px;
+    }
+  }
+}

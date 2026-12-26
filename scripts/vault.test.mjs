@@ -140,3 +140,25 @@ test("malformed backups, excluded paths and directory symlinks are rejected", as
   await assert.rejects(run("transfer", { entries, confirm: token }), /symbolic/)
   assert.deepEqual(await readdir(path.join(root, "private")), ["secret.md"])
 })
+
+test("daily captures create once, append in order and preserve independent dates", async (t) => {
+  const { run, get, put } = await setup(t)
+  await run("daily", { date, body: "Morning [[plan]]" })
+  await run("daily", { date, body: "## Weekly reflection\n\nEvening" })
+  const text = await get("daily/" + date + ".md")
+  assert.match(text, /Morning \[\[plan\]\]\n\n## Weekly reflection\n\nEvening/)
+  await assert.rejects(run("daily", { date: "2026-02-30", body: "no" }))
+  await put("notes/2026-01-02.md", "reserved")
+  await assert.rejects(run("daily", { date: "2026-01-02", body: "no" }), /Another collection/)
+})
+test("a confirmed connection appends once and never changes the target", async (t) => {
+  const { run, get, put } = await setup(t)
+  await put(file, "My text")
+  const target = "areas/books.md"
+  await put(target, "My books")
+  await run("connect", { file, target, date })
+  await run("connect", { file, target, date })
+  assert.equal((await run("open", { file })).body, "My text\n\n[[books]]")
+  assert.equal(await get(target), "My books")
+  await assert.rejects(run("connect", { file, target: "../unsafe.md", date }))
+})
