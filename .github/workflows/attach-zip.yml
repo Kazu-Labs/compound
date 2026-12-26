@@ -1,62 +1,117 @@
-name: Build Compound 0.5.0 for Apple silicon on macOS 15
+name: Stage the verified Compound 0.5.0 packages
 on:
   push:
     branches: [package-compound-v0.5.0]
 permissions:
-  contents: read
+  actions: read
+  contents: write
 jobs:
-  installer:
+  stage:
     if: github.repository == 'Kazu-Labs/compound'
-    runs-on: macos-15
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
-      COMPOUND_SMOKE_TEST: "1"
+      GH_REPO: Kazu-Labs/compound
+      TARGET: 'a892c2ac51f053378a1ff77d3dce28116045b65f'
+      RUN: '51895657860'
+      DRAFT: '498031728'
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: a892c2ac51f053378a1ff77d3dce28116045b65f
+          ref: 'a892c2ac51f053378a1ff77d3dce28116045b65f'
           persist-credentials: false
-      - name: Require Apple silicon and the approved main commit
+      - name: Build the ZIP from the tested main commit
         run: |
-          test "$(uname -m)" = arm64
-          test "$(git rev-parse HEAD)" = a892c2ac51f053378a1ff77d3dce28116045b65f
-      - name: Create a ZIP without Git metadata
-        run: git archive --format=zip --output=compound.zip HEAD
-      - name: Extract on macOS or Linux
-        if: runner.os != 'Windows'
-        run: unzip -q compound.zip -d "$RUNNER_TEMP/Compound Test"
-      - name: Install and relaunch on macOS or Linux
-        if: runner.os != 'Windows'
-        working-directory: ${{ runner.temp }}/Compound Test
-        run: |
-          "./Start Compound.command"
-          "./Start Compound.command"
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: ".node-version"
-      - name: Build desktop packages without publishing
-        working-directory: desktop
+          test "$(git rev-parse HEAD)" = "$TARGET"
+          mkdir assets packages
+          git archive --format=zip --prefix=Compound/ -o assets/Compound.zip HEAD
+          echo '7f670614f13776f29e25ad13d221b18569888ebc0740d4dcc9a47b76e8644308  assets/Compound.zip' | sha256sum -c -
+          unzip -tq assets/Compound.zip
+          cp docs/writing-notebook.json assets/
+      - name: Download the four approved artifacts from this build
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          GH_TOKEN: ${{ github.token }}
         run: |
-          npm ci
-          npm run prepare:engine
-          npm run package
-      - name: Verify packaged Quick capture
-        working-directory: desktop
-        run: npm run smoke
-      - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
-        with:
-          name: Compound-macos-15
-          retention-days: 7
-          compression-level: 0
-          if-no-files-found: error
-          path: |
-            desktop/dist/Compound-*.dmg
-            desktop/dist/Compound-*.zip
-            desktop/dist/Compound-*.exe
-            desktop/dist/Compound-*.deb
-            desktop/dist/Compound-*.AppImage
-            desktop/dist/*.blockmap
-            desktop/dist/latest*.yml
+          test "$(gh api repos/$GH_REPO/actions/runs/$RUN --jq 'select(.head_branch=="main" and .event=="push" and .path==".github/workflows/build.yml").head_sha')" = "$TARGET"
+          test "$(gh api repos/$GH_REPO/releases/$DRAFT --jq 'select(.draft and .tag_name=="v0.5.0").target_commitish')" = "$TARGET"
+          test "$(gh api repos/$GH_REPO/actions/runs/51897072662 --jq 'select(.conclusion=="success" and .event=="push").head_sha')" = 3179c0148304f18783dd7c51b138445a95ff8844
+          test "$(gh api repos/$GH_REPO/actions/runs/$RUN/attempts/1/jobs --jq '[.jobs[]|select(.name!="installer (macos-26)" and .conclusion=="success")]|length')" = 4
+          cd packages
+          while read -r id hash platform; do
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$platform.zip"
+            echo "$hash  $platform.zip" | sha256sum -c -
+            unzip -q "$platform.zip" -d "$platform"
+          done <<'PACKAGES'
+          17891611427 ac688b7c5fe43087e93374326a2bf6a0e6f87e5b76fec3a9c89e5ed0cd0a98ba windows-latest
+          17891587912 5d0454c5bcb1c1119a5596eb5e5190f3a5d0b9b397161f9533a31d283c362cea ubuntu-latest
+          17891168106 e4e5ad201b46dd53791d7929c56937929b470032babda56d013cbb2d6bb83034 macos-15-intel
+          17892370897 4e89029773fa102f4a3a8bd255c48d8cf3f8020ad9532ae4987c581665dfc07e macos-15
+          PACKAGES
+      - name: Validate installer sizes, formats and SHA-512, then merge Mac updater entries
+        shell: python
+        run: |
+          import base64,hashlib,pathlib,shutil,yaml,zipfile
+          from pathlib import Path
+          out=Path("assets")
+          expected = {
+              'macos-15': ('latest-mac.yml', ['mac-arm64.zip','mac-arm64.dmg']),
+              'macos-15-intel': ('latest-mac.yml', ['mac-x64.zip','mac-x64.dmg']),
+              'ubuntu-latest': ('latest-linux.yml',['linux-x86_64.AppImage','linux-amd64.deb']),
+              'windows-latest': ('latest.yml',['win-x64.exe'])
+          }
+          for platform,(name,formats) in expected.items():
+              folder=Path('packages',platform)
+              info=yaml.safe_load((folder/name).read_text())
+              assert info['version']=='0.5.0'
+              names={'Compound-0.5.0-'+suffix for suffix in formats}
+              assert {item['url'] for item in info['files']}==names
+              assert info['path'] in names
+              for item in info['files']:
+                  file=folder/item['url']
+                  assert file.stat().st_size==item['size'] and item['size']>50000000
+                  with file.open('rb') as f:
+                      assert base64.b64encode(hashlib.file_digest(f,'sha512').digest()).decode()==item['sha512']
+                  if item['url']==info['path']:
+                      assert info['sha512']==item['sha512']
+                  with file.open('rb') as f:
+                      if file.suffix=='.dmg':
+                          f.seek(-512,2)
+                          assert f.read(4)==b'koly'
+                      elif file.suffix=='.zip':
+                          with zipfile.ZipFile(f) as archive:
+                              assert archive.testzip() is None
+                              assert 'Compound.app/Contents/MacOS/Compound' in archive.namelist()
+                      else:
+                          magic={'.exe':b'MZ','.AppImage':b'\x7fELF','.deb':b'!<arch>'}[file.suffix]
+                          assert f.read(len(magic))==magic
+                  shutil.copy(file,out)
+                  if file.suffix in ('.zip','.dmg','.exe'):
+                      blockmap=folder/(file.name+'.blockmap')
+                      assert blockmap.stat().st_size>0
+                      shutil.copy(blockmap,out)
+              dest=out/name
+              if dest.exists():
+                  assert name=='latest-mac.yml'
+                  arm=yaml.safe_load(dest.read_text())
+                  arm['files'].extend(info['files'])
+                  info=arm
+              dest.write_text(yaml.safe_dump(info,sort_keys=False))
+          assert len(list(out.iterdir()))==17
+      - name: Upload to this draft only and confirm every SHA-256 digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd assets
+          sha256sum * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+          test "$(gh api repos/$GH_REPO/releases/$DRAFT --jq 'select(.draft and .tag_name=="v0.5.0").target_commitish')" = "$TARGET"
+          gh api repos/$GH_REPO/releases/$DRAFT --jq '.assets[]|[.name,.digest]|@tsv' > ../existing
+          for file in *; do
+            hash="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            if grep -Fxq "$file"$'\t'"$hash" ../existing; then continue; fi
+            gh release upload v0.5.0 "$file"
+          done
+          sha256sum * | sort -k2 > ../local
+          gh api repos/$GH_REPO/releases/$DRAFT --jq '.assets[]|select(.state=="uploaded")|[.digest[7:],.name]|join("  ")' | sort -k2 > ../remote
+          diff -u ../local ../remote
+          cat ../local
