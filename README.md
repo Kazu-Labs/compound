@@ -38,11 +38,13 @@ enabled and try the [browser version](#start-in-three-steps) if needed.
 ## Try the development version
 
 The downloads above are v0.5.0. In the current source build, press **C** to save a thought,
-link or screenshot to **Inbox**. Try searching for `ideas I had last week about writing`.
+link or screenshot to **Inbox**. Choose **Review inbox** to file captures one at a time.
+Try searching for `ideas I had last week about writing`.
 Open **Tasks** to finish a checklist item without hunting for the original note.
 
 Use **Settings & tools** to combine notes into a draft, review older ideas, import notes or
-restore a backup. The desktop capture shortcut now saves to Inbox. **Today** still adds to
+restore a backup. **Export Markdown ZIP** bundles notes and their linked Compound images and PDFs.
+The desktop capture shortcut now saves to Inbox. **Today** still adds to
 your daily log. These workflows work offline after setup.
 
 [Development guide](docs/development.md) · [Web clipper](clipper/README.md) · [Build the desktop app](docs/desktop.md#build-on-your-target-system)

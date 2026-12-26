@@ -1,3 +1,4 @@
+import { InboxReview } from "./InboxReview"
 import { Capture, Undo, Move, takeClip } from "./Capture"
 import { Combine, Project, Tasks, Review } from "./Work"
 import { track, review, historyFor } from "./reflect"
@@ -136,6 +137,9 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
     if (reader) reader.inert = drawer
     if (context) context.inert = drawer
   }, [drawer])
+  const inbox = notes.filter(
+    (note) => note.filePath?.startsWith("inbox/") && note.filePath.split("/").length === 2,
+  )
   const current = notes.find((note) => note.slug === slug)
   const date = current?.date && Date.parse(current.date)
   const collections = [
@@ -382,6 +386,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
       ["Import & backup", () => open("tools")],
       ["Trash", () => open("trash")],
     )
+    if (home && inbox.length) actions.push(["Review inbox", () => open("sort")])
     if (current?.filePath)
       actions.unshift(
         ["Edit note", () => open("edit")],
@@ -716,10 +721,18 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             </p>
           )}
           {collection === "inbox" && info && !searching && (
-            <button class="inbox-add" onClick={() => open("capture")}>
-              <Plus />
-              Capture a thought
-            </button>
+            <div class="inbox-actions">
+              <button class="inbox-add" onClick={() => open("capture")}>
+                <Plus />
+                Capture a thought
+              </button>
+              {!!inbox.length && (
+                <button class="inbox-add" onClick={() => open("sort")}>
+                  Review inbox
+                  <ArrowRight />
+                </button>
+              )}
+            </div>
           )}
           {info?.backupWarning && <p role="alert">{info.backupWarning}</p>}
           {recent && welcome && info && (
@@ -864,6 +877,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         <button class="icon dismiss" aria-label="Close" onClick={() => modal.current?.close()}>
           <X />
         </button>
+        {dialog === "sort" && info && <InboxReview notes={inbox} url={url} done={close} />}
         {dialog === "capture" && info && (
           <Capture
             id={info.id}

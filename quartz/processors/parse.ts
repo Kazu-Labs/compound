@@ -6,7 +6,7 @@ import { Root as MDRoot } from "remark-parse/lib"
 import { Root as HTMLRoot } from "hast"
 import { MarkdownContent, ProcessedContent } from "../plugins/vfile"
 import { PerfTimer } from "../util/perf"
-import { read } from "to-vfile"
+import { readMarkdown } from "../util/rebuild"
 import { FilePath, QUARTZ, slugifyFilePath } from "../util/path"
 import path from "path"
 import workerpool, { Promise as WorkerPromise } from "workerpool"
@@ -89,7 +89,8 @@ export function createFileParser(ctx: BuildCtx, fps: FilePath[]) {
     for (const fp of fps) {
       try {
         const perf = new PerfTimer()
-        const file = await read(fp)
+        const file = await readMarkdown(fp, ctx.incremental)
+        if (!file) continue
 
         // strip leading and trailing whitespace
         file.value = file.value.toString().trim()

@@ -229,8 +229,8 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
   const buildId = randomIdNonSecure()
   ctx.buildId = buildId
   buildData.lastBuildMs = new Date().getTime()
-  const numChangesInBuild = changes.length
   const release = await mut.acquire()
+  const numChangesInBuild = changes.length
   try {
     // if there's another build after us, release and let them do it
     if (ctx.buildId !== buildId) {
@@ -274,6 +274,13 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
     }
 
     const parsed = await parseMarkdown(ctx, pathsToParse)
+    if (parsed.length < pathsToParse.length) {
+      // A missing input must also drop any previous HTML and index entry.
+      const present = new Set(parsed.map(([, f]) => f.data.relativePath))
+      for (const fp of Object.keys(changesSinceLastBuild) as FilePath[]) {
+        if (fp.endsWith(".md") && !present.has(fp)) changesSinceLastBuild[fp] = "delete"
+      }
+    }
     for (const content of parsed) {
       const relPath = content[1].data.relativePath
       if (!relPath) {
