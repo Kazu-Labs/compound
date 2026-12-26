@@ -29,7 +29,7 @@ jobs:
       fail-fast: false
       matrix:
         # Cover both Mac downloads independently on standard GitHub runners.
-        os: [ubuntu-latest, macos-26, macos-15-intel, windows-latest]
+        os: [ubuntu-latest, macos-15, macos-15-intel, windows-latest]
     env:
       COMPOUND_SMOKE_TEST: "1"
     steps:
@@ -71,7 +71,7 @@ jobs:
       - name: Verify packaged Quick capture
         working-directory: desktop
         run: npm run smoke
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: Compound-${{ matrix.os }}
