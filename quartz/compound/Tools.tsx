@@ -1,3 +1,4 @@
+import { byMeaning } from "./preferences"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { ArrowRight, FileText, Search, Trash2, Command, RotateCcw } from "lucide-preact"
 import { SearchText } from "./SearchText"
@@ -5,10 +6,12 @@ import { matches, searchNotes, type Note } from "./library"
 import { read, remember, request } from "./vault"
 
 export function Palette({
+  semantic = false,
   notes,
   actions,
   url,
 }: {
+  semantic?: boolean
   notes: Note[]
   actions: [string, () => void][]
   url: string
@@ -19,6 +22,31 @@ export function Palette({
   useEffect(() => {
     field.current?.focus()
   }, [])
+  const [similar, setSimilar] = useState<Note[]>([])
+  const [message, warn] = useState("")
+  useEffect(() => {
+    setSimilar([])
+    warn("")
+    if (!semantic || term.trim().length < 3 || /(?:^>|"|#|in:)/.test(term)) return
+    let active = true
+    const timer = setTimeout(() => {
+      warn("Finding related notes…")
+      byMeaning(notes, term)
+        .then((results) => {
+          if (active) {
+            setSimilar(results.filter((x) => x.score > 0.45).map((x) => x.note))
+            warn("")
+          }
+        })
+        .catch((e) => {
+          if (active) warn(e.message)
+        })
+    }, 500)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [semantic, notes, term])
   const tasks = actions
     .filter(([name]) =>
       name.toLowerCase().includes(term.trim().replace(/^>/, "").trim().toLowerCase()),
@@ -37,6 +65,14 @@ export function Palette({
             run: () => location.assign(url + n.slug),
           }
         })
+  for (const n of similar)
+    if (!results.some((r) => r.hit.note === n) && results.length < 10)
+      results.push({
+        hit: { note: n, terms: [], rank: 5 },
+        label: n.title,
+        hint: "Similar meaning",
+        run: () => location.assign(url + n.slug),
+      })
   const options = term.trim() ? [...results, ...tasks] : [...results.slice(0, 3), ...tasks]
   useEffect(() => {
     document.getElementById("result-" + position)?.scrollIntoView({ block: "nearest" })
@@ -80,6 +116,7 @@ export function Palette({
           />
         </div>
       )}
+      {message && <p role="status">{message}</p>}
       <div id="choices" class="choice-list" role="listbox">
         {options.map(({ label, run, hint, hit }, i) => (
           <button id={"result-" + i} role="option" aria-selected={position === i} onClick={run}>

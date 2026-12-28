@@ -55,7 +55,14 @@ export function mention(text: string, title: string) {
   )
   if (index >= 0) return { from: index, to: index + title.length }
 }
-export function suggestions(notes: Note[], text: string, tags: string, file?: string) {
+export function suggestions(
+  notes: Note[],
+  text: string,
+  tags: string,
+  file?: string,
+  ratings: Record<string, number> = {},
+  semantic: Map<string, number> = new Map(),
+) {
   const terms = words(text.slice(-1600))
   const labels = tags
     .toLowerCase()
@@ -69,6 +76,7 @@ export function suggestions(notes: Note[], text: string, tags: string, file?: st
   return notes
     .flatMap((note) => {
       if (
+        ratings[note.slug] === -1 ||
         !note.filePath ||
         note.filePath === file ||
         [note.filePath.slice(0, -3).split("/").pop()!, note.slug, note.title].some((n) =>
@@ -83,7 +91,28 @@ export function suggestions(notes: Note[], text: string, tags: string, file?: st
         (tag ? 4 : 0) +
         3 * common(terms, note.title) +
         common(terms, note.content.slice(0, 500))
-      return score >= 2 ? [{ note, hit, score }] : []
+      const similarity = semantic.get(note.slug) ?? 0
+      const reason = hit
+        ? "Mentioned by name"
+        : tag
+          ? "Shared tag"
+          : similarity >= 0.6
+            ? "Similar meaning"
+            : "Shared words · " +
+              [...words(note.title + " " + note.content.slice(0, 500))]
+                .filter((w) => terms.has(w))
+                .slice(0, 3)
+                .join(", ")
+      return score >= 2 || similarity >= 0.6
+        ? [
+            {
+              note,
+              hit,
+              reason,
+              score: score + (ratings[note.slug] || 0) * 3 + Math.round(similarity * 6),
+            },
+          ]
+        : []
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)

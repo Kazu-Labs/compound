@@ -1,3 +1,5 @@
+import { meaning } from "./meaning.mjs"
+import { transcribe } from "./transcribe.mjs"
 import { maxArchiveBytes, portable, restoreZip } from "./portable.mjs"
 import { mkdir, realpath, writeFile } from "node:fs/promises"
 import path from "node:path"
@@ -69,8 +71,12 @@ export async function captureRequest(req, res, { port, directory }) {
     }
     const input = JSON.parse(data)
     if (vault) {
-      if (input.action === "exportZip") {
-        const { archive, notes, attachments } = await writes.runExclusive(() => portable(directory))
+      if (input.action === "exportZip" || input.action === "exportSelection") {
+        const { archive, notes, attachments } = await writes.runExclusive(() =>
+          input.action === "exportSelection"
+            ? portable(directory, input.files ?? [], input.media === true)
+            : portable(directory),
+        )
         res.writeHead(200, {
           "Content-Type": "application/zip",
           "Cache-Control": "no-store",
@@ -81,7 +87,16 @@ export async function captureRequest(req, res, { port, directory }) {
         return res.end(archive)
       }
       let result
-      if (input.action === "ask") {
+      if (input.action === "meaning") {
+        try {
+          result = await meaning(input)
+        } catch {
+          throw new VaultError(
+            "Start Ollama with nomic-embed-text installed. Keyword search still works.",
+          )
+        }
+      } else if (input.action === "transcribe") result = await transcribe(input.data)
+      else if (input.action === "ask") {
         try {
           result = await ask(input)
         } catch (error) {

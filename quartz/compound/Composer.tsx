@@ -1,3 +1,4 @@
+import { feedback, preferences, rate, byMeaning } from "./preferences"
 import { highlight } from "./reflect"
 import { Editor } from "./Editor"
 import type { EditorView } from "@codemirror/view"
@@ -20,7 +21,9 @@ import {
 import { formatSelection, type Mark } from "./format"
 import { collections, prepareNote } from "../../scripts/note.mjs"
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
-import { draftKey, linkSuggestions, read, remember, request, type Fields } from "./vault"
+import { draftSession, equalFields, newDraftKey, draftMarkdown, type LocalDraft } from "./drafts"
+import { download } from "./planning"
+import { draftKey, linkSuggestions, request, type Fields } from "./vault"
 import { type Note } from "./library"
 
 const templates = {
@@ -44,11 +47,16 @@ type Props = {
   id?: string
   notes: Note[]
   file?: string
-  onDraft: () => void
+  slot?: LocalDraft
 }
 
-export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
-  const key = id && draftKey(id, file)
+export function Composer({ local, initial, id, notes, file, slot }: Props) {
+  const [session] = useState(() =>
+    id ? draftSession(id, slot?.key ?? (file ? draftKey(id, file) : newDraftKey(id))) : undefined,
+  )
+  const [copy, setCopy] = useState(!!slot?.file && !file)
+  const [unsafe, setUnsafe] = useState(false)
+  const [comparison, setComparison] = useState<Fields>()
   const [base, setBase] = useState<Fields>()
   const [fields, setFields] = useState<Fields>()
   const [message, setMessage] = useState("")
@@ -78,15 +86,33 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
   const latest = useRef<Fields>()
   const [related, setRelated] = useState<ReturnType<typeof suggestions>>([])
   latest.current = fields
+  const prefs = preferences(id)
   useEffect(() => {
-    if (!fields) return
-    const timer = setTimeout(
-      () => setRelated(suggestions(notes, fields.body, fields.tags, file)),
-      350,
-    )
-    return () => clearTimeout(timer)
-  }, [fields, notes, file])
-  const visible = related.filter(({ note }) => !dismissed.includes(note.slug))
+    if (!fields || prefs.frequency === "Off") return
+    let active = true
+    const rank = (semantic?: Map<string, number>) => {
+      if (active)
+        setRelated(suggestions(notes, fields.body, fields.tags, file, feedback(id), semantic))
+    }
+    const timer = setTimeout(() => rank(), 300)
+    const model =
+      prefs.semantic && fields.body.length > 35
+        ? setTimeout(() => {
+            void byMeaning(notes, fields.body)
+              .then((rows) => rank(new Map(rows.map((r) => [r.note.slug, r.score]))))
+              .catch(() => {})
+          }, 1800)
+        : undefined
+    return () => {
+      active = false
+      clearTimeout(timer)
+      clearTimeout(model)
+    }
+  }, [fields, notes, file, prefs.semantic, prefs.frequency])
+  const visible = related.filter(
+    ({ note, score }) =>
+      !dismissed.includes(note.slug) && (prefs.frequency !== "Strong matches only" || score >= 4),
+  )
   const proposed = organize(
     (fields?.title ?? "") + " " + (fields?.body ?? "").slice(0, 1600),
     visible.map((r) => r.note),
@@ -98,21 +124,52 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
       note.date &&
       note.date.slice(0, 10) < new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10),
   )?.note
-  const stale = fields?.revision !== base?.revision
+  const stale = !copy && fields?.revision !== base?.revision
+  const paused = stale || auto === "conflict" || (!!file && !!session?.detached)
+  function persist(next: Fields, original: Fields, asCopy = copy) {
+    if (!session) return
+    const dirty = !equalFields(next, original)
+    const stored = dirty ? session.write(next, asCopy) : session.clear()
+    setUnsafe(!stored)
+    setDraft(
+      !stored
+        ? "Storage full or unavailable. Download before closing."
+        : dirty
+          ? "Draft saved on this device"
+          : "",
+    )
+  }
+  useEffect(() => {
+    if (!unsafe) return
+    function prevent(e: BeforeUnloadEvent) {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener("beforeunload", prevent)
+    return () => window.removeEventListener("beforeunload", prevent)
+  }, [unsafe])
+  function showConflict(error: unknown) {
+    setAuto("conflict")
+    setMessage((error as Error).message)
+    if (file)
+      void request<Fields>("open", { file })
+        .then(setComparison)
+        .catch(() => {})
+  }
   useEffect(() => {
     if (
       !file ||
       !fields ||
       !base ||
-      stale ||
+      paused ||
+      copy ||
       !draft ||
       draft === "Draft restored" ||
       busy ||
       saved ||
       saving ||
       !fields.title.trim() ||
-      !fields.body.trim() ||
-      auto === "conflict"
+      !fields.body.trim()
     )
       return
     const timer = setTimeout(async () => {
@@ -125,23 +182,19 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
         })
         const snapshot = { ...fields, revision }
         const next = { ...latest.current!, revision }
-        const dirty = JSON.stringify(next) !== JSON.stringify(snapshot)
+        const dirty = !equalFields(next, snapshot)
         setBase(snapshot)
         setFields(next)
-        // A draft may have been edited in a different window while the save was in flight.
-        if (key && read(key) === JSON.stringify(latest.current))
-          remember(key, dirty ? JSON.stringify(next) : undefined)
-        setDraft(dirty ? "Draft saved in this browser" : "")
+        persist(next, snapshot)
         setAuto(dirty ? "" : "Saved automatically")
       } catch (e) {
-        setAuto("conflict")
-        setMessage((e as Error).message)
+        showConflict(e)
       } finally {
         setSaving(false)
       }
     }, 1800)
     return () => clearTimeout(timer)
-  }, [fields, base, file, key, busy, saving, saved, draft, auto, stale])
+  }, [fields, base, file, session, busy, saving, saved, draft, paused, copy])
   const title = useRef<HTMLInputElement>(null)
   const collection = initial && collections.includes(initial) ? initial : "notes"
 
@@ -149,27 +202,25 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
     let alive = true
     async function load() {
       const start: Fields = { collection, title: "", body: "", tags: "" }
-      if (file) Object.assign(start, await request("open", { file }))
-      if (!alive) return
-      setBase(start)
-      setFields(start)
-      const raw = key && read(key)
-      if (raw) {
+      const restored = session?.initial
+      if (file) {
         try {
-          const restored: Fields = JSON.parse(raw)
-          if (
-            typeof restored.body === "string" &&
-            typeof restored.title === "string" &&
-            typeof restored.tags === "string" &&
-            collections.includes(restored.collection)
-          ) {
-            setFields(restored)
-            setDraft("Draft restored")
-          }
-        } catch {
-          /* Ignore invalid browser storage. */
+          Object.assign(start, await request("open", { file }))
+        } catch (error) {
+          if (!restored) throw error
+          if (!alive) return
+          setCopy(true)
+          setMessage("Original unavailable. You can save your work as a new note.")
         }
       }
+      if (!alive) return
+      setBase(start)
+      if (restored) {
+        setFields(restored.fields)
+        setDraft("Draft restored")
+        if (file && start.revision && restored.fields.revision !== start.revision)
+          setComparison(start)
+      } else setFields(start)
     }
     load().catch((error) => {
       if (alive) setMessage(error.message)
@@ -177,7 +228,7 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
     return () => {
       alive = false
     }
-  }, [file, key])
+  }, [file, session])
   useLayoutEffect(() => {
     // Focus before the first paint so a later click in the body cannot be stolen.
     if (base && !auto) title.current?.focus()
@@ -191,24 +242,13 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
         )
         .slice(0, 5)
     : []
-  function change(patch: Partial<Fields>) {
+  function change(patch: Partial<Fields>, asCopy = copy) {
     if (!fields || busy || saved) return
     const updated = { ...fields, ...patch }
     latest.current = updated
     setFields(updated)
     setMessage("")
-    if (key) {
-      const dirty = JSON.stringify(updated) !== JSON.stringify(base)
-      const stored = remember(key, dirty ? JSON.stringify(updated) : undefined)
-      setDraft(
-        !stored
-          ? "Draft storage unavailable. Copy before closing."
-          : dirty
-            ? "Draft saved in this browser"
-            : "",
-      )
-      onDraft()
-    }
+    if (base) persist(updated, base, asCopy)
   }
   function replace(from: number, to: number, insert: string) {
     const view = editor.current
@@ -288,7 +328,8 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
   }
   async function submit(event: SubmitEvent) {
     event.preventDefault()
-    if (!fields || stale || busy || saved || saving) return
+    if (!fields || (!copy && (stale || (!!file && session?.detached))) || busy || saved || saving)
+      return
     if (!fields.body.trim()) {
       setMessage("Write a few words before saving.")
       editor.current?.focus()
@@ -298,10 +339,10 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
     const date = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 10)
-    const note = { ...fields, date }
+    const note = { ...fields, date, ...(copy ? { collection: "notes", revision: undefined } : {}) }
     setBusy(true)
     try {
-      if (file) await request("edit", { ...note, file })
+      if (file && !copy) await request("edit", { ...note, file })
       else {
         const { slug, markdown } = prepareNote(note)
         if (!local) {
@@ -322,14 +363,15 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
         })
         if (!response.ok) throw new Error(await response.text())
       }
-      if (key) remember(key)
-      onDraft()
+      session?.clear()
+      setUnsafe(false)
       setDraft("")
       setSaved(true)
       setMessage("Saved. Refreshing notes…")
       title.current?.closest("dialog")?.close()
     } catch (error) {
-      setMessage((error as Error).message)
+      if (file && !copy) showConflict(error)
+      else setMessage((error as Error).message)
     } finally {
       setBusy(false)
     }
@@ -337,6 +379,7 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
 
   return (
     <form
+      data-unsaved={unsafe ? "true" : undefined}
       class={focus ? "focus-writing" : ""}
       onSubmit={submit}
       onKeyDown={(e) => {
@@ -346,7 +389,7 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
         }
       }}
     >
-      <h2 id="dialog-title">{file ? "Edit note" : "New note"}</h2>
+      <h2 id="dialog-title">{copy ? "Save a copy" : file ? "Edit note" : "New note"}</h2>
       {fields && (
         <button
           class="icon focus-write"
@@ -378,6 +421,40 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
         <p role="status">{message || "Opening note…"}</p>
       ) : (
         <>
+          {paused && !copy && (
+            <div class="draft-conflict">
+              <p role="alert">
+                {session?.detached
+                  ? "Another window changed this draft. Both versions are separate."
+                  : stale
+                    ? "The saved note changed while you were away."
+                    : "Automatic saving paused."}
+              </p>
+              {comparison && (
+                <details>
+                  <summary>View saved version</summary>
+                  <strong>{comparison.title}</strong>
+                  <p>{comparison.body}</p>
+                </details>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setCopy(true)
+                  change(
+                    {
+                      title: (fields.title.slice(0, 148).trim() || "Untitled") + " (copy)",
+                      collection: "notes",
+                    },
+                    true,
+                  )
+                  title.current?.focus()
+                }}
+              >
+                Save as a new note
+              </button>
+            </div>
+          )}
           <fieldset disabled={busy || saved}>
             <label class="title-field">
               <span>Title</span>
@@ -453,13 +530,34 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
                 }}
               />
             </div>
-            {!focus && !choices.length && !!visible.length && (
+            {!paused && !focus && !choices.length && !!visible.length && (
               <>
                 {resurfaced && (
                   <div class="memory">
                     <details>
                       <summary>From {resurfaced.title}</summary>
+                      <small>{visible.find((r) => r.note === resurfaced)?.reason}</small>
                       <p>{resurfaced.content.slice(0, 1200)}</p>
+                      <button
+                        type="button"
+                        class="subtle"
+                        onClick={(e) => {
+                          rate(id, resurfaced, 1)
+                          e.currentTarget.textContent = "Feedback saved"
+                        }}
+                      >
+                        Helpful
+                      </button>
+                      <button
+                        type="button"
+                        class="subtle"
+                        onClick={() => {
+                          rate(id, resurfaced, -1)
+                          dismiss([...dismissed, resurfaced.slug])
+                        }}
+                      >
+                        Stop suggesting this note
+                      </button>
                     </details>
                     <span>{highlight(resurfaced).slice(0, 145)}</span>
                     <button
@@ -538,8 +636,8 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
                 ))}
               </div>
             )}
-            <div class={file ? "metadata" : "metadata fields"}>
-              {!file && (
+            <div class={file || copy ? "metadata" : "metadata fields"}>
+              {!file && !copy && (
                 <label>
                   Collection
                   <select
@@ -570,16 +668,30 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
               <span>{draft}</span>
               <button
                 type="button"
+                onClick={() =>
+                  download("Compound draft.md", draftMarkdown(fields), "text/markdown")
+                }
+              >
+                Download draft
+              </button>
+              <button
+                type="button"
                 disabled={busy || saving}
                 onClick={() => {
-                  if (confirm("Discard this browser draft? Your saved note will stay unchanged.")) {
-                    if (key) remember(key)
-                    setFields(base)
-                    setAuto("")
-                    setDraft("")
-                    setMessage("")
-                    onDraft()
+                  if (!confirm("Discard this draft? Your saved note will stay unchanged.")) return
+                  if (session && !session.clear()) {
+                    setMessage("Unable to remove this draft.")
+                    return
                   }
+                  setUnsafe(false)
+                  if (copy || paused) {
+                    title.current?.closest("dialog")?.close()
+                    return
+                  }
+                  setFields(base)
+                  setAuto("")
+                  setDraft("")
+                  setMessage("")
                 }}
               >
                 Discard draft
@@ -588,35 +700,45 @@ export function Composer({ local, initial, id, notes, file, onDraft }: Props) {
           )}
           <div class="commit-note">
             <p role="status">
-              {focus && !message && !stale && !file
-                ? (fields.body.trim().match(/\S+/g)?.length ?? 0) + " words"
-                : stale
-                  ? "The file changed since this draft. Copy your edits, then discard the draft to see the latest version."
-                  : message ||
-                    (file
-                      ? saving
-                        ? "Saving…"
-                        : auto === "conflict"
-                          ? "Automatic save paused. Review your draft."
-                          : draft === "Draft restored"
-                            ? "Review before saving."
-                            : draft
-                              ? "Changes save automatically."
-                              : auto || "Changes save automatically."
-                      : local
-                        ? "Type [[ to link a note."
-                        : "Download a Markdown file to add to your local vault.")}
+              {copy
+                ? message ||
+                  "A new file will be created in Notes. The original will stay unchanged."
+                : focus && !message && !stale && !file
+                  ? (fields.body.trim().match(/\S+/g)?.length ?? 0) + " words"
+                  : stale
+                    ? "Choose how to keep your work."
+                    : message ||
+                      (file
+                        ? saving
+                          ? "Saving…"
+                          : auto === "conflict"
+                            ? "Automatic save paused. Review your draft."
+                            : draft === "Draft restored"
+                              ? "Review before saving."
+                              : draft
+                                ? "Changes save automatically."
+                                : auto || "Changes save automatically."
+                        : local
+                          ? "Type [[ to link a note."
+                          : "Download a Markdown file to add to your local vault.")}
             </p>
-            <button class="primary" disabled={busy || saving || saved || stale}>
+            <button
+              class="primary"
+              disabled={
+                busy || saving || saved || (!copy && (stale || (!!file && session?.detached)))
+              }
+            >
               {saved
                 ? "Saved"
                 : busy
                   ? "Saving…"
-                  : file
-                    ? "Save changes"
-                    : local
-                      ? "Save note"
-                      : "Download Markdown"}
+                  : copy
+                    ? "Save copy"
+                    : file
+                      ? "Save changes"
+                      : local
+                        ? "Save note"
+                        : "Download Markdown"}
             </button>
           </div>
         </>

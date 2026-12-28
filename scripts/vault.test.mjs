@@ -391,3 +391,69 @@ test("storage status is read-only and manual snapshots can repeat on the same da
   assert.equal(second.copies, 2)
   assert.deepEqual(await run("storage"), second)
 })
+
+test("a recurring task keeps the original checkbox, inserts the next occurrence and undoes both", async (t) => {
+  const { run, put, get } = await setup(t)
+  const text =
+    "---\r\ntitle: Work\r\n---\r\n\r\n  - [ ] Check totals 🔁 monthly ⏰ 09:00 📅 2028-01-31\r\n- [ ] Other\r\n"
+  await put(file, text)
+  const [row] = await run("taskList")
+  assert.equal(row.repeat, "monthly")
+  assert.equal(row.time, "09:00")
+  assert.equal(row.task, "Check totals")
+  const { items, undo } = await run("complete", row)
+  assert.equal(items[0].due, "2028-02-29")
+  assert.equal(items[1].task, "Other")
+  assert.match(
+    await get(file),
+    /  - \[x\] Check totals.*\r\n  - \[ \] Check totals 🔁 monthly ⏰ 09:00 📅 2028-02-29/,
+  )
+  await run(undo.action, undo)
+  assert.equal(await get(file), text)
+})
+test("time and recurrence are validated and a snooze preserves the repeat rule", async (t) => {
+  const { run } = await setup(t)
+  for (const invalid of [{ time: "25:90" }, { repeat: "often" }, { time: "10:00", due: "" }]) {
+    await assert.rejects(run("addTask", { task: "Test", date, due: date, ...invalid }))
+  }
+  const {
+    items: [row],
+  } = await run("addTask", {
+    task: "Weekly review",
+    date,
+    due: date,
+    time: "09:00",
+    repeat: "weekly",
+  })
+  const {
+    items: [later],
+  } = await run("schedule", { ...row, time: "09:15" })
+  assert.equal(later.time, "09:15")
+  assert.equal(later.repeat, "weekly")
+  const {
+    items: [next],
+  } = await run("complete", later)
+  assert.equal(next.due, "2026-05-02")
+})
+test("only explicitly paired visible paths can enter device sync", async (t) => {
+  const { put, run } = await setup(t)
+  await put(file, "Selected")
+  await put("projects/idea.md", "Same name elsewhere")
+  await put("notes/hidden.md", "---\nunlisted: true\n---\nSecret")
+  const selected = await run("syncRead", {
+    files: { one: file, two: "notes/hidden.md", three: "resources/idea.md" },
+  }).catch(() => null)
+  assert.equal(selected, null)
+  const entries = await run("syncRead", {
+    files: {
+      ["a".repeat(24)]: file,
+      ["b".repeat(24)]: "notes/hidden.md",
+      ["c".repeat(24)]: "resources/idea.md",
+    },
+  })
+  assert.deepEqual(
+    entries.map((item) => item.text),
+    ["Selected"],
+  )
+  await assert.rejects(run("syncRead", { files: { ["a".repeat(24)]: "private/secret.md" } }))
+})

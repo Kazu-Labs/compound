@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:label="@string/app" android:theme="@android:style/Theme.Material.Light.Dialog.Alert" android:allowBackup="false">
+    <receiver android:name=".Pocket" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/pocket"/>
+    </receiver>
+    <activity android:name=".Setup" android:exported="true" android:excludeFromRecents="true">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
+    </activity>
+  </application>
+</manifest>

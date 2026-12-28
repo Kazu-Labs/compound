@@ -10,9 +10,19 @@ const models = {
   Anthropic: "claude-sonnet-4-5",
   Gemini: "gemini-2.5-flash",
 }
-export function Ask({ notes, url, writable }: { notes: Note[]; url: string; writable: boolean }) {
-  const [question, type] = useState("")
-  const [term, find] = useState("")
+export function Ask({
+  notes,
+  url,
+  writable,
+  initial = "",
+}: {
+  initial?: string
+  notes: Note[]
+  url: string
+  writable: boolean
+}) {
+  const [question, type] = useState(initial)
+  const [term, find] = useState(initial)
   const [provider, choose] = useState<keyof typeof models>("Ollama")
   const [model, setModel] = useState(models.Ollama)
   const [key, token] = useState("")

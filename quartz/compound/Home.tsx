@@ -46,9 +46,12 @@ export function Agenda({
   async function complete(task: Task) {
     wait(true)
     try {
-      const { revision } = await request<{ revision: string }>("complete", task)
+      const { items: changed } = await request<{ items: Task[] }>("complete", task)
       set(
-        items.filter((t) => t !== task).map((t) => (t.file === task.file ? { ...t, revision } : t)),
+        [
+          ...items.filter((t) => t.file !== task.file),
+          ...changed.filter((t) => (t.due ? t.due <= today : t.file === daily + ".md")),
+        ].sort((a, b) => (a.due || today).localeCompare(b.due || today)),
       )
     } catch (e) {
       warn((e as Error).message)
@@ -73,6 +76,7 @@ export function Agenda({
             <Check />
           </button>
           <a href={url + notes.find((n) => n.filePath === t.file)?.slug}>{t.task}</a>
+          {t.time && <small>{t.time}</small>}
           {t.due && t.due < today && <small>Overdue</small>}
         </div>
       ))}
@@ -161,8 +165,8 @@ export function Storage({
             Phone capture
           </h3>
           <p>
-            Save ideas on your phone and bring them back with Restore notes. Open this file in a
-            browser that supports local HTML. Your notebook stays on this computer.
+            Open this file in a phone browser that supports local HTML. Transfer notes by file with
+            Restore notes. For automatic sync, choose Pair devices in Settings &amp; tools.
           </p>
           <a
             class="subtle"
@@ -215,6 +219,84 @@ export function Sample({ start }: { start: () => void }) {
       <button class="primary" onClick={start}>
         Write my first note
       </button>
+    </section>
+  )
+}
+
+import { preferences } from "./preferences"
+import { remember } from "./vault"
+export function Customize({ id, update }: { id: string; update: () => void }) {
+  const [options, set] = useState(() => preferences(id))
+  const [message, warn] = useState("")
+  function change(patch: Partial<typeof options>) {
+    const next = { ...options, ...patch }
+    if (!remember("compound.preferences." + id, JSON.stringify(next))) {
+      warn("Can’t save preferences on this device.")
+      return
+    }
+    set(next)
+    update()
+  }
+  return (
+    <section class="transfer-panel">
+      <h2 id="dialog-title">Personalize Compound</h2>
+      <h3>Home</h3>
+      <div class="pick-notes">
+        {(
+          [
+            ["agenda", "Today’s tasks"],
+            ["resume", "Continue writing"],
+            ["review", "Worth revisiting and weekly digest"],
+            ["week", "This week’s activity"],
+          ] as const
+        ).map(([key, label]) => (
+          <label>
+            <input
+              type="checkbox"
+              checked={options[key]}
+              onChange={() => change({ [key]: !options[key] })}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      <h3>While writing</h3>
+      <label>
+        Related ideas
+        <select
+          value={options.frequency}
+          onChange={(e) => change({ frequency: e.currentTarget.value })}
+        >
+          {["Normal", "Strong matches only", "Off"].map((v) => (
+            <option>{v}</option>
+          ))}
+        </select>
+      </label>
+      <button
+        class="subtle"
+        onClick={() => {
+          remember("compound.feedback." + id)
+          warn("Feedback cleared.")
+        }}
+      >
+        Reset suggestion feedback
+      </button>
+      <h3>Local intelligence</h3>
+      <div class="pick-notes">
+        <label>
+          <input
+            type="checkbox"
+            checked={options.semantic}
+            onChange={() => change({ semantic: !options.semantic })}
+          />
+          Search and suggest by meaning
+        </label>
+      </div>
+      <p>
+        Requires Ollama with nomic-embed-text on this computer. Sends search text, draft excerpts
+        and excerpts of up to 2,000 visible notes to the local model. First use can take a while.
+      </p>
+      <p role="status">{message}</p>
     </section>
   )
 }

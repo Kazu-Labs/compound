@@ -37,16 +37,18 @@ enabled and try the [browser version](#start-in-three-steps) if needed.
 
 ## Try the development version
 
-The installers above contain v0.5.0. The source build is **1.0.0 beta 1**.
+The installers above contain v0.5.0. The [source build](docs/development.md) is **1.0.0 beta 2**.
 
-[Watch the beta walkthrough](docs/preview/compound-beta.mp4?raw=true) · [Home in light mode](docs/preview/home.png) · [Dark mode](docs/preview/dark.png) · [Phone capture](docs/preview/pocket.png)
+[Watch the beta walkthrough](docs/preview/compound-beta.mp4?raw=true) · [Home in light mode](docs/preview/home.png) · [Dark mode](docs/preview/dark.png) · [Recurring tasks](docs/preview/schedule.png) · [Phone capture](docs/preview/pocket.png)
 
 Start with **Explore examples** or type a thought directly on Home. Save it to **Inbox**,
 or choose **Task** to add it to today’s agenda. **Ctrl+K** or **⌘+K** searches your notebook
 and previews matches. Try `ideas I had last week about writing`.
 
-- [Plan your day](docs/development.md#plan-your-day) and check off work from any note.
-- [Capture on your phone](docs/development.md#capture-on-your-phone) while your computer is off.
+- [Resume a draft](docs/development.md#resume-a-draft) or keep both versions when a note changes elsewhere.
+- [Plan your day](docs/development.md#plan-your-day). Try `Call Sam tomorrow at 3pm` and choose **Make task**.
+- [Record a thought](docs/development.md#voice-notes), create a study guide or [share selected notes](docs/development.md#share-a-copy).
+- [Capture on your phone](docs/development.md#capture-on-your-phone) while your computer is off. Transfer a file or [pair devices](docs/relay.md).
 - [Move your notebook](docs/development.md#take-your-files-with-you) with a Markdown ZIP, including linked images and PDFs.
 
 [Development guide](docs/development.md) · [Web clipper](clipper/README.md) · [Build the desktop app](docs/desktop.md#build-on-your-target-system)
@@ -130,7 +132,7 @@ Press **Ctrl+Enter** or
 **⌘+Enter** to save. The file stays at `content/notes/friday-reading-review.md`, so links still work.
 Press **?** for shortcuts.
 
-**Drafts** stay in this browser. Choose **Continue your draft** on Home for a new note, or reopen
+**Drafts** stay in this browser. In v0.5.0, choose **Continue your draft** on Home for a new note, or reopen
 a note and choose **Edit** to recover an unfinished change. Save before switching browsers or computers.
 
 ## Build a daily habit

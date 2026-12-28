@@ -1,3 +1,5 @@
+import { interpretTask } from "./planning"
+import { Voice } from "./Voice"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { Paperclip, ArrowUpRight, Undo2, ListChecks } from "lucide-preact"
 import { request, remember, read, lastChange, type Fields } from "./vault"
@@ -44,18 +46,26 @@ export function Capture({
   standalone = false,
   inline = false,
   clip,
+  ask,
   done,
 }: {
   id: string
   today: string
   standalone?: boolean
   inline?: boolean
+  ask?: (text: string) => void
   clip?: Clip
   done: () => void
 }) {
   const key = "compound.quick." + id
   const [text, change] = useState(() => clip?.text ?? read(key) ?? "")
   const [task, setTask] = useState(() => !clip && !!text && read(key + ".task") === "yes")
+  const lastStored = useRef(text)
+  const [unsafe, setUnsafe] = useState(false)
+  const parsed = interpretTask(text, today)
+  const meeting = /^meeting (?:with|about) .+/i.test(text.trim()) && !text.includes("\n")
+  const question = ask && text.trim().endsWith("?") && text.length < 1001
+  const schedule = [parsed.due || today, parsed.time, parsed.repeat].filter(Boolean).join(" · ")
   const [busy, wait] = useState(false)
   const [message, warn] = useState("")
   const picker = useRef<HTMLInputElement>(null)
@@ -70,14 +80,54 @@ export function Capture({
     window.addEventListener("keydown", close)
     return () => window.removeEventListener("keydown", close)
   }, [])
+  // Home and the desktop shortcut can be open at the same time.
+  function restoreQuick() {
+    const value = read(key) ?? ""
+    lastStored.current = value
+    change(value)
+    setTask(!!value && read(key + ".task") === "yes")
+    setUnsafe(false)
+    warn("")
+  }
+  useEffect(() => {
+    if (clip || busy || unsafe) return
+    function refresh(e: StorageEvent) {
+      if (e.key !== key && e.key !== key + ".task") return
+      restoreQuick()
+    }
+    window.addEventListener("storage", refresh)
+    return () => window.removeEventListener("storage", refresh)
+  }, [key, clip, busy, unsafe])
+  useEffect(() => {
+    if (!unsafe) return
+    function guard(e: BeforeUnloadEvent) {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener("beforeunload", guard)
+    return () => window.removeEventListener("beforeunload", guard)
+  }, [unsafe])
   function update(value: string) {
     change(value)
-    if (!clip && !text.startsWith("- [ ] ") && value.startsWith("- [ ] ")) toggleTask(true)
-    warn(clip || remember(key, value || undefined) ? "" : "Draft storage unavailable.")
+    if (clip) return
+    if ((read(key) ?? "") !== lastStored.current) {
+      if (!value) {
+        restoreQuick()
+        return
+      }
+      setUnsafe(true)
+      warn("Another window has a different draft. Save this one before closing.")
+      return
+    }
+    const stored = remember(key, value || undefined)
+    if (stored) lastStored.current = value
+    setUnsafe(!stored && !!value)
+    if (!text.startsWith("- [ ] ") && value.startsWith("- [ ] ")) toggleTask(true)
+    warn(stored ? "" : "Draft storage unavailable. Save or copy your text before closing.")
   }
   function toggleTask(value: boolean) {
     setTask(value)
-    remember(key + ".task", value ? "yes" : undefined)
+    if ((read(key) ?? "") === lastStored.current) remember(key + ".task", value ? "yes" : undefined)
     field.current?.focus()
   }
   async function attach(files: File[]) {
@@ -115,9 +165,11 @@ export function Capture({
     try {
       if (task)
         await request("addTask", {
-          task: text.trim().replace(/^- \[ \] /, ""),
+          task: parsed.task,
           date: today,
-          due: /📅 \d{4}-\d\d-\d\d$/.test(text.trim()) ? "" : today,
+          time: parsed.time,
+          repeat: parsed.repeat,
+          due: /📅 \d{4}-\d\d-\d\d$/.test(text.trim()) ? "" : parsed.due || today,
         })
       else
         await request("capture", {
@@ -126,13 +178,13 @@ export function Capture({
           title: clip?.title,
           source: clip?.source,
         })
-      if (!clip) {
+      if (!clip && (read(key) ?? "") === text) {
         remember(key)
         remember(key + ".task")
       }
+      setUnsafe(false)
       if (inline) {
-        change("")
-        setTask(false)
+        restoreQuick()
         wait(false)
         field.current?.blur()
       }
@@ -151,7 +203,7 @@ export function Capture({
           {clip.title} · {new URL(clip.source).hostname}
         </p>
       )}
-      <form onSubmit={submit}>
+      <form onSubmit={submit} data-unsaved={unsafe ? "true" : undefined}>
         <textarea
           ref={field}
           disabled={busy}
@@ -186,6 +238,34 @@ export function Capture({
             }
           }}
         />
+        {!clip && text.trim() && (
+          <div class="intent">
+            {task ? (
+              <span>
+                {parsed.task} · {/📅 /.test(text) ? "Date in task" : schedule}
+              </span>
+            ) : question ? (
+              <button type="button" onClick={() => ask?.(text.trim())}>
+                Search my notebook →
+              </button>
+            ) : meeting ? (
+              <button
+                type="button"
+                onClick={() =>
+                  update(text.trim() + "\n\n## Agenda\n\n## Decisions\n\n## Next steps\n- [ ] ")
+                }
+              >
+                Add meeting template
+              </button>
+            ) : /^https?:\/\/\S+$/i.test(text.trim()) ? (
+              <span>Save link · Use the web clipper for article text</span>
+            ) : parsed.suggest ? (
+              <button type="button" onClick={() => toggleTask(true)}>
+                Make task · {schedule}
+              </button>
+            ) : null}
+          </div>
+        )}
         {message && <p role="alert">{message}</p>}
         <div class="capture-controls">
           <input
@@ -209,6 +289,9 @@ export function Capture({
           >
             <Paperclip />
           </button>
+          {!clip && (
+            <Voice busy={busy} append={(value) => update(text ? text + " " + value : value)} />
+          )}
           {!clip && (
             <button
               class="task-toggle"

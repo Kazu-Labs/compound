@@ -14,5 +14,6 @@ plays that path with a separate copy of the sample data. Changes in the interact
 last until reset or reload. No notes are read from disk, stored in the browser or sent to a server.
 
 The build includes local fonts and license notices. It produces no external
-requests until someone opens GitHub or chooses a download. Download links use the version in
-`package.json` and the installer filenames in `notebook.tsx`.
+requests until someone opens GitHub or chooses a download. Download links use the published version and filenames in `notebook.tsx`. When the browser
+reports a supported 64-bit CPU and platform, the download dialog marks the matching installer.
+All options stay visible if the architecture is unknown.

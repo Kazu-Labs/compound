@@ -2763,3 +2763,265 @@ body:has(header.focused) #note-panel {
     top: 12px;
   }
 }
+
+#workspace {
+  .intent,
+  .week-stat,
+  .voice-line,
+  .plan-actions {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--darkgray);
+    overflow-wrap: anywhere;
+  }
+  .intent:not(:empty) {
+    margin: 7px 4px;
+    max-height: 70px;
+    overflow: auto;
+  }
+  .intent button,
+  .voice-line button,
+  .plan-actions button:not(.primary),
+  .memory .subtle {
+    color: var(--on-active);
+    font-weight: 550;
+  }
+  .memory .subtle {
+    margin-right: 14px;
+    font-size: 13px;
+  }
+  .plan-actions,
+  .voice-line,
+  .capture-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .plan-actions,
+  .voice-line {
+    gap: 6px 16px;
+    margin: 9px 0 14px;
+  }
+  .voice-line {
+    flex-basis: 100%;
+    order: 2;
+    audio {
+      height: 36px;
+      max-width: 100%;
+    }
+  }
+  .capture .task-toggle[aria-pressed="true"] {
+    color: var(--on-active);
+  }
+  .repeat-fields select {
+    font: inherit;
+    font-size: 14px;
+    border-radius: 8px;
+    border: 1px solid var(--lightgray);
+    background: var(--field);
+    padding: 8px;
+    color: var(--dark);
+    max-width: 100%;
+  }
+  .transfer-panel {
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    p,
+    summary {
+      color: var(--darkgray);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    h3 {
+      font-size: 15px;
+      margin: 22px 0 8px;
+    }
+    summary {
+      cursor: pointer;
+      padding: 8px 0;
+    }
+    label {
+      display: block;
+      margin: 12px 0;
+      font-weight: 550;
+    }
+    input:not([type="checkbox"]),
+    select {
+      box-sizing: border-box;
+      width: 100%;
+      font-size: 16px;
+      padding: 10px 12px;
+      border: 1px solid var(--lightgray);
+      border-radius: 9px;
+      background: var(--field);
+      color: var(--dark);
+      margin-top: 6px;
+    }
+    iframe {
+      width: 100%;
+      height: 39dvh;
+      border: 1px solid var(--lightgray);
+      border-radius: 12px;
+    }
+    .qr {
+      img {
+        display: block;
+        width: min(100%, 260px);
+        margin: auto;
+        image-rendering: pixelated;
+      }
+      code {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
+    .pick-notes {
+      margin: 12px 0;
+      max-height: 32dvh;
+      overflow: auto;
+      label {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        line-height: 1.35;
+        font-weight: 450;
+        padding: 9px 5px;
+        margin: 0;
+        border-radius: 8px;
+        cursor: pointer;
+        &:hover {
+          background: var(--hover);
+        }
+        input {
+          flex: none;
+          accent-color: var(--accent);
+          width: 17px;
+          height: 17px;
+          margin: 0;
+        }
+      }
+    }
+  }
+  .week-stat {
+    margin-top: 18px;
+  }
+  .settings > button {
+    padding-block: 10px;
+  }
+  @media (max-width: 390px) {
+    .home-capture .capture-controls {
+      gap: 1px;
+      .icon {
+        width: 30px;
+        min-width: 28px;
+      }
+      .task-toggle svg {
+        display: none;
+      }
+      .primary svg {
+        display: none;
+      }
+    }
+  }
+}
+
+#workspace {
+  .drafts h2 {
+    margin-bottom: 8px;
+  }
+  .drafts > p {
+    color: var(--darkgray);
+    font-size: 14px;
+    margin: 0 0 18px;
+  }
+  .drafts input {
+    margin-bottom: 12px;
+  }
+  .draft-item {
+    display: flex;
+    border-top: 1px solid var(--lightgray);
+    align-items: center;
+    padding: 6px 0;
+  }
+  .draft-open {
+    min-width: 0;
+    flex: 1;
+    text-align: left;
+    gap: 10px;
+    border-radius: 10px;
+    padding: 10px 6px;
+    &:hover {
+      background: var(--hover);
+    }
+    svg {
+      color: var(--secondary);
+    }
+    > span {
+      flex: 1;
+      display: grid;
+      min-width: 0;
+      gap: 3px;
+      > * {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      strong {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      small,
+      span {
+        color: var(--darkgray);
+        font-size: 13px;
+        font-weight: 400;
+      }
+    }
+  }
+  .draft-line {
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    span {
+      margin-right: auto;
+    }
+    button {
+      min-height: 32px;
+    }
+    button:hover {
+      text-decoration: underline;
+    }
+  }
+  .draft-conflict {
+    margin-top: 12px;
+    background: var(--paper);
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    summary,
+    button {
+      cursor: pointer;
+      color: var(--secondary);
+      padding: 6px 0;
+    }
+    details p {
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+  }
+}
+@media (max-width: 520px) {
+  #workspace .drafts {
+    .draft-open > svg {
+      display: none;
+    }
+    .draft-open > span small {
+      white-space: normal;
+    }
+    .icon {
+      height: 44px;
+      width: 40px;
+    }
+  }
+}

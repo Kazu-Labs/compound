@@ -11,7 +11,15 @@ const source = await readFile(new URL("../quartz/static/pocket/pocket.js", impor
 function phone(localStorage) {
   const controls = new Map()
   function element() {
-    return { append() {}, replaceChildren() {} }
+    return {
+      value: "",
+      append() {},
+      replaceChildren() {},
+      focus() {},
+      addEventListener(type, listener) {
+        this["on" + type] = listener
+      },
+    }
   }
   function get(id) {
     if (!controls.has(id)) controls.set(id, element())
@@ -19,6 +27,7 @@ function phone(localStorage) {
   }
   const backup = runInNewContext(source + "\nbackup", {
     crypto,
+    confirm: () => true,
     File,
     localStorage,
     location: { protocol: "file:" },
@@ -29,19 +38,62 @@ function phone(localStorage) {
   return {
     get,
     backup,
-    add(text, task = false) {
+    type(text, task = false) {
       get("thought").value = text
       get("task").checked = task
+      get("thought").oninput()
+    },
+    add(text, task = false) {
+      this.type(text, task)
       get("form").onsubmit({ preventDefault() {} })
     },
   }
 }
 
+function storage() {
+  const data = new Map()
+  return {
+    get length() {
+      return data.size
+    },
+    key: (i) => [...data.keys()][i],
+    removeItem: (key) => data.delete(key),
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  }
+}
+
+test("Pocket restores unfinished tasks without adding them to the export", async () => {
+  const store = storage()
+  const first = phone(store)
+  first.add("Already saved")
+  first.type("Unfinished", true)
+  const next = phone(store)
+  assert.equal(next.get("thought").value, "Unfinished")
+  assert.equal(next.get("task").checked, true)
+  assert.doesNotMatch(await next.backup().text(), /Unfinished/)
+  next.get("form").onsubmit({ preventDefault() {} })
+  const saved = phone(store)
+  assert.equal(saved.get("thought").value, "")
+  assert.match(await saved.backup().text(), /Unfinished/)
+})
+
+test("discarding a Pocket draft in an old window leaves newer writing intact", () => {
+  const store = storage()
+  const left = phone(store)
+  left.type("Earlier")
+  const right = phone(store)
+  right.type("Later")
+  left.get("discard").onclick()
+  assert.equal(phone(store).get("thought").value, "Later")
+  right.get("discard").onclick()
+  assert.equal(phone(store).get("thought").value, "")
+})
+
 test("Pocket exports survive a reload and restore to Inbox exactly once", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "pocket-notebook-"))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const data = new Map()
-  const store = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) }
+  const store = storage()
   const first = phone(store)
   first.add('Draft: "A quiet morning"\n[[idea]]')
   first.add("Send the draft", true)

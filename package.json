@@ -2,7 +2,7 @@
   "name": "compound",
   "description": "A local Markdown notebook with linked notes, search and optional AI workflows",
   "private": true,
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "type": "module",
   "license": "MIT",
   "scripts": {
@@ -106,6 +106,7 @@
     "preact-render-to-string": "^6.6.5",
     "pretty-bytes": "^7.1.0",
     "pretty-time": "^1.1.0",
+    "qrcode-generator": "2.0.4",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
     "rfdc": "^1.4.1",

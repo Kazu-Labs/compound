@@ -65,7 +65,19 @@ export function highlight(note: Note) {
     note.title
   ).slice(0, 330)
 }
-export type Style = "Summary" | "Article" | "Plan"
+export const formats = [
+  "Summary",
+  "Article",
+  "Plan",
+  "Project brief",
+  "Meeting prep",
+  "Study guide",
+  "Flashcards",
+  "Research",
+  "Action items",
+  "Email",
+] as const
+export type Style = (typeof formats)[number]
 export function synthesize(notes: Note[], style: Style) {
   const themes = new Map<string, number>()
   for (const n of notes) for (const t of new Set(n.tags)) themes.set(t, (themes.get(t) || 0) + 1)
@@ -77,6 +89,87 @@ export function synthesize(notes: Note[], style: Style) {
   const safe = (s: string) => s.replace(/[\\\x60*_\[\]<>#!~|]/g, "\\$&")
   const intro = shared.length ? "Shared themes · " + shared.map(safe).join(", ") + "\n\n" : ""
   const quote = (note: Note) => safe(highlight(note)) + " " + cite(note)
+  const points = () => notes.map((n) => "- " + quote(n)).join("\n")
+  const subjects = () => notes.map((n) => "### " + safe(n.title) + "\n\n" + quote(n)).join("\n\n")
+  if (style === "Email")
+    return (
+      "Subject: " +
+      safe(notes[0].title) +
+      "\n\nHi,\n\nHere’s an update on " +
+      safe(notes[0].title) +
+      ".\n\n" +
+      points() +
+      "\n\nWhich of these should we prioritize next?"
+    )
+  if (style === "Study guide" || style === "Flashcards")
+    return (
+      intro +
+      notes
+        .map(
+          (n, i) =>
+            "## " +
+            (i + 1) +
+            ". What should I remember about " +
+            safe(n.title) +
+            "?\n\n" +
+            quote(n) +
+            (style === "Study guide"
+              ? "\n\nPractice: Explain this in your own words and give one example."
+              : ""),
+        )
+        .join("\n\n")
+    )
+  if (style === "Project brief")
+    return (
+      "## Objective\n\n" +
+      quote(notes[0]) +
+      "\n\n## Scope\n\n" +
+      points() +
+      "\n\n## Decisions needed\n\n- [ ] Agree on owner, deadline and success criteria."
+    )
+  if (style === "Meeting prep")
+    return (
+      "## Agenda\n\n" +
+      notes.map((n) => "- Discuss " + safe(n.title) + " " + cite(n)).join("\n") +
+      "\n\n## Background\n\n" +
+      points() +
+      "\n\n## Decisions and owners\n- [ ] "
+    )
+  if (style === "Research")
+    return (
+      intro +
+      "## Findings by source\n\n" +
+      subjects() +
+      "\n\n## Questions to verify\n\n" +
+      notes
+        .map(
+          (n) =>
+            "- " +
+            safe(
+              sentences(n).find((s) => s.endsWith("?")) ||
+                "What evidence supports " + n.title + "?",
+            ) +
+            " " +
+            cite(n),
+        )
+        .join("\n")
+    )
+  if (style === "Action items")
+    return (
+      "## Action items\n\n" +
+      notes
+        .map((n) => {
+          const tasks = sentences(n).filter((s) =>
+            /^(?:next|action|todo|send|call|review|test|prepare|write|follow up|schedule|finish|update)\b/i.test(
+              s,
+            ),
+          )
+          return (tasks.length ? tasks : ["Review " + n.title])
+            .map((t) => "- [ ] " + safe(t) + " " + cite(n))
+            .join("\n")
+        })
+        .join("\n")
+    )
   if (style === "Plan")
     return (
       intro +

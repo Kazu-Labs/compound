@@ -117,6 +117,85 @@
       summary {
         cursor: pointer;
       }
+      #search {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        height: 44px;
+        font: inherit;
+      }
+      #items img {
+        max-width: 100%;
+        border-radius: 12px;
+      }
+      #items h3 {
+        font-size: 17px;
+        margin: 4px 0 8px;
+      }
+      article textarea {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px;
+        min-height: 170px;
+      }
+      .pocket-tools {
+        margin-top: 8px;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .pocket-tools button {
+        padding: 0;
+      }
+      .pocket-tools label {
+        color: var(--link);
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #connection {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      #pair {
+        border-top: 1px solid var(--line);
+        padding: 12px 0;
+      }
+      article footer {
+        justify-content: flex-start;
+      }
+      article time {
+        margin-right: auto;
+      }
+      article .task {
+        display: block;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      #photo-preview {
+        max-width: 100%;
+        max-height: 160px;
+      }
+      #drafts button {
+        display: block;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #discard {
+        margin-left: auto;
+        color: var(--muted);
+      }
+      #status {
+        margin: 10px 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
     </style>
   </head>
   <body>
@@ -127,6 +206,11 @@
         /></svg
       >Compound Pocket
     </header>
+    <div id="connection" role="status"></div>
+    <div id="pair" hidden>
+      <p id="question"></p>
+      <button id="connect">Pair this device</button><button id="cancel">Cancel</button>
+    </div>
     <h1>What’s on your mind?</h1>
     <form>
       <textarea
@@ -141,12 +225,24 @@
         <label><input id="task" type="checkbox" /> Task</label
         ><button type="submit">Save here</button>
       </footer>
+      <img id="photo-preview" alt="Selected photo" hidden />
+      <div class="pocket-tools">
+        <button id="pick-photo" type="button">Photo</button
+        ><input id="photo" type="file" accept="image/*" hidden />
+        <button type="button" id="dictate">Dictate</button>
+        <button type="button" id="record">Record voice</button>
+        <button type="button" id="discard" hidden>Discard draft</button>
+      </div>
+      <audio controls id="audio" hidden></audio
+      ><a id="keep" hidden download="Voice.webm">Save recording</a>
     </form>
-    <p id="status" role="status">Saved on this device. Export before clearing browser data.</p>
+    <p id="status" role="status">Notes stay on this device. Export before clearing browser data.</p>
+    <div id="drafts"></div>
     <section>
       <h2 id="count">On this device</h2>
       <div><button id="share" hidden>Share</button><button id="export" hidden>Export</button></div>
     </section>
+    <input id="search" type="search" placeholder="Search notes…" aria-label="Search notes" />
     <div id="items"></div>
     <details>
       <summary>How to move captures to Compound</summary>
@@ -156,10 +252,15 @@
         Inbox. Existing filenames are skipped by default.
       </p>
       <p>
-        Share and Export include every saved capture. They leave a copy here. There is no account or
-        automatic sync.
+        Share and Export include every saved capture. They leave a copy here. For automatic sync,
+        pair with a trusted relay from Compound’s settings.
       </p>
     </details>
+    <footer id="paired" hidden>
+      <button id="now">Sync now</button><button id="both" hidden>Keep both versions</button
+      ><button id="forget">Disconnect</button>
+    </footer>
     <script src="pocket.js"></script>
+    <script type="module" src="mobile.js"></script>
   </body>
 </html>

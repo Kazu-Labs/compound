@@ -51,6 +51,10 @@ The development version saves a separate file in **Inbox**. In v0.5.0 it appends
 Choose **Today** in the development build to keep adding entries to a daily log. **Esc** closes it and keeps the draft on this device.
 If another app or your desktop environment reserves the shortcut, use **Compound → Quick capture**.
 
+The beta asks for microphone access when you record a [voice note](development.md#voice-notes).
+Use **Tasks → Enable reminders** for desktop notifications. Timed alerts can show task text
+on your lock screen. Keep the app open for reminders, or export your calendar for use elsewhere.
+
 ## Updates
 
 The packaged Windows, Mac and AppImage builds check Kazu-Labs/compound on GitHub at startup

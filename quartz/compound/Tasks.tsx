@@ -1,12 +1,22 @@
+import { interpretTask, calendar, download, localDate } from "./planning"
+import { read, remember as savePref } from "./vault"
 import { useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { ArrowUp, CalendarDays, CalendarPlus, Check } from "lucide-preact"
 import type { Note } from "./library"
 import { useDay } from "./Rediscover"
 import { request, type UndoAction } from "./vault"
 
-export type Task = { file: string; task: string; offset: number; revision: string; due: string }
+export type Task = {
+  file: string
+  task: string
+  offset: number
+  revision: string
+  due: string
+  time?: string
+  repeat?: string
+}
 type Change = { file: string; items: Task[]; undo?: UndoAction }
-type Props = { notes: Note[]; url: string; project?: Note }
+type Props = { notes: Note[]; url: string; project?: Note; id?: string }
 
 function group(due: string, today: string) {
   if (!due) return "No date"
@@ -27,33 +37,74 @@ function DatePicker({
   today,
   tomorrow,
   due,
+  time = "",
+  repeat = "",
   choose,
 }: {
   today: string
   tomorrow: string
   due: string
-  choose: (day: string) => void
+  time?: string
+  repeat?: string
+  choose: (day: string, time?: string, repeat?: string) => void
 }) {
   const [value, setValue] = useState(due)
+  const [clock, at] = useState(time),
+    [cycle, every] = useState(repeat)
   return (
     <form
       class="task-dates"
       aria-label="Choose due date"
       onSubmit={(e) => {
         e.preventDefault()
-        if (value) choose(value)
+        if (value) choose(value, clock, cycle)
       }}
     >
       <div>
-        <button type="button" onClick={() => choose(today)}>
+        <button type="button" onClick={() => choose(today, clock, cycle)}>
           Today
         </button>
-        <button type="button" onClick={() => choose(tomorrow)}>
+        <button type="button" onClick={() => choose(tomorrow, clock, cycle)}>
           Tomorrow
         </button>
         {due && (
           <button type="button" aria-label="Remove date" onClick={() => choose("")}>
             Clear
+          </button>
+        )}
+      </div>
+      <div class="repeat-fields">
+        <input
+          type="time"
+          aria-label="Reminder time"
+          value={clock}
+          onInput={(e) => {
+            at(e.currentTarget.value)
+            if (!value) setValue(today)
+          }}
+        />
+        <select
+          aria-label="Repeat"
+          value={cycle}
+          onChange={(e) => {
+            every(e.currentTarget.value)
+            if (!value) setValue(today)
+          }}
+        >
+          <option value="">No repeat</option>
+          {["daily", "weekly", "monthly"].map((r) => (
+            <option value={r}>{r[0].toUpperCase() + r.slice(1)}</option>
+          ))}
+        </select>
+        {due && (
+          <button
+            type="button"
+            onClick={() => {
+              const d = new Date(Date.now() + 15 * 60000)
+              choose(localDate(d), d.toTimeString().slice(0, 5), cycle)
+            }}
+          >
+            Snooze 15 min
           </button>
         )}
       </div>
@@ -72,7 +123,7 @@ function DatePicker({
   )
 }
 
-export function Tasks({ notes, url, project }: Props) {
+export function Tasks({ notes, url, project, id }: Props) {
   const today = useDay()
   const tomorrow = new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10)
   const files = useMemo(() => new Map(notes.map((n) => [n.filePath, n])), [notes])
@@ -86,6 +137,27 @@ export function Tasks({ notes, url, project }: Props) {
   const [last, remember] = useState<{ before: Task[]; undo: UndoAction }>()
   const [editing, edit] = useState<Task | "new">()
   const [task, write] = useState("")
+  const [time, at] = useState(""),
+    [repeat, every] = useState("")
+  const parsed = interpretTask(task, today)
+  const alertKey = "compound.alerts." + id
+  const [alertError, setAlertError] = useState("")
+  const [alerts, setAlerts] = useState(read(alertKey) === "yes")
+  async function toggle() {
+    setAlertError("")
+    if (
+      !alerts &&
+      (!("Notification" in window) ||
+        (await Notification.requestPermission().catch(() => "denied")) !== "granted")
+    ) {
+      setAlertError("Allow notifications in system settings, or export your tasks to a calendar.")
+      return
+    }
+    if (savePref(alertKey, alerts ? undefined : "yes")) {
+      setAlerts(!alerts)
+      window.dispatchEvent(new Event("compound-change"))
+    }
+  }
   const [due, schedule] = useState("")
   const input = useRef<HTMLInputElement>(null)
 
@@ -140,6 +212,8 @@ export function Tasks({ notes, url, project }: Props) {
         if (action === "addTask") {
           write("")
           schedule("")
+          at("")
+          every("")
           search("")
           requestAnimationFrame(() => input.current?.focus())
         }
@@ -151,13 +225,18 @@ export function Tasks({ notes, url, project }: Props) {
       wait(false)
     }
   }
-  function choose(day: string) {
+  function choose(day: string, hour = "", cycle = "") {
     if (editing === "new") {
       schedule(day)
+      at(hour)
+      every(cycle)
       edit(undefined)
       input.current?.focus()
-    } else if (editing && day !== editing.due) {
-      void change("schedule", { ...editing, due: day })
+    } else if (
+      editing &&
+      (day !== editing.due || hour !== (editing.time || "") || cycle !== (editing.repeat || ""))
+    ) {
+      void change("schedule", { ...editing, due: day, time: hour, repeat: cycle })
     } else edit(undefined)
   }
   const title = (file: string) => files.get(file)?.title ?? "Daily log · " + file.slice(6, -3)
@@ -169,7 +248,7 @@ export function Tasks({ notes, url, project }: Props) {
       )
       .sort((a, b) => {
         if (!a.due || !b.due) return Number(!a.due) - Number(!b.due)
-        return a.due.localeCompare(b.due)
+        return a.due.localeCompare(b.due) || (a.time || "24").localeCompare(b.time || "24")
       })
   }, [items, query, files])
   const dated = !!results[0]?.due
@@ -193,7 +272,14 @@ export function Tasks({ notes, url, project }: Props) {
         onSubmit={(e) => {
           e.preventDefault()
           if (task.trim())
-            void change("addTask", { task, due, date: today, project: project?.filePath })
+            void change("addTask", {
+              task: parsed.task,
+              due: due || parsed.due,
+              time: due ? time : parsed.time,
+              repeat: due ? repeat : parsed.repeat,
+              date: today,
+              project: project?.filePath,
+            })
         }}
       >
         <input
@@ -228,8 +314,32 @@ export function Tasks({ notes, url, project }: Props) {
           <ArrowUp />
         </button>
       </form>
-      {editing === "new" && <DatePicker {...{ today, tomorrow, due, choose }} />}
-      {task.trim() && <p class="task-hint">Saves to {project?.title ?? "today’s note"}.</p>}
+      {editing === "new" && <DatePicker {...{ today, tomorrow, due, time, repeat, choose }} />}
+      {task.trim() && (
+        <p class="task-hint">
+          Saves to {project?.title ?? "today’s note"}.{" "}
+          {[due || parsed.due, due ? time : parsed.time, due ? repeat : parsed.repeat]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+      <div class="plan-actions">
+        {id && (
+          <button class="subtle" aria-pressed={alerts} onClick={toggle}>
+            {alerts ? "Reminders on" : "Enable reminders"}
+          </button>
+        )}
+        {dated && (
+          <button
+            class="subtle"
+            onClick={() => download("Compound.ics", calendar(results), "text/calendar")}
+          >
+            Export calendar
+          </button>
+        )}
+        {alerts && <small>Timed alerts while Compound is open</small>}
+      </div>
+      {alertError && <p role="alert">{alertError}</p>}
       {(items.length > 5 || query) && (
         <input
           type="text"
@@ -306,13 +416,23 @@ export function Tasks({ notes, url, project }: Props) {
                 onClick={() => edit(editing === row ? undefined : row)}
               >
                 {row.due ? (
-                  <time dateTime={row.due}>{dateLabel(row.due, today, tomorrow)}</time>
+                  <time dateTime={row.due}>
+                    {row.repeat ? "↻ " : ""}
+                    {dateLabel(row.due, today, tomorrow)} {row.time}
+                  </time>
                 ) : (
                   <CalendarPlus />
                 )}
               </button>
             </div>
-            {editing === row && <DatePicker {...{ today, tomorrow, choose }} due={row.due} />}
+            {editing === row && (
+              <DatePicker
+                {...{ today, tomorrow, choose }}
+                due={row.due}
+                time={row.time}
+                repeat={row.repeat}
+              />
+            )}
           </div>
         )
       })}

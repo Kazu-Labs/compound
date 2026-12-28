@@ -1,3 +1,4 @@
+import { finishTask } from "../quartz/static/pocket/schedule.js"
 import { calendarDay, captureText, dueSuffix, unfinished } from "./workflows.mjs"
 import { createHash, randomUUID } from "node:crypto"
 import { readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
@@ -266,14 +267,14 @@ async function transfer(root, files, input) {
 }
 
 function taskRows(file, text, revision = hash(text)) {
-  return unfinished(text).map(({ task, offset, due }) => ({ file, task, offset, revision, due }))
+  return unfinished(text).map(({ end, suffix, ...row }) => ({ file, revision, ...row }))
 }
 
 function checkDue(due) {
   if (due !== "" && !calendarDay(due)) throw new VaultError("Choose a valid due date.")
 }
 
-async function addTask(root, files, { task, due = "", date, project }) {
+async function addTask(root, files, { task, due = "", date, project, time, repeat }) {
   if (
     typeof task !== "string" ||
     !task.trim() ||
@@ -289,7 +290,7 @@ async function addTask(root, files, { task, due = "", date, project }) {
     (!validPath(file) || !file.startsWith("projects/") || !files.includes(file))
   )
     throw new VaultError("This project is unavailable.")
-  const entry = "- [ ] " + task.trim() + dueSuffix(due)
+  const entry = "- [ ] " + task.trim() + dueSuffix(due, time, repeat)
   if (!files.includes(file)) {
     if (files.some((name) => noteKey(name) === date))
       throw new VaultError(
@@ -326,6 +327,25 @@ export async function vaultRequest(directory, input) {
   const root = await realpath(directory)
   const files = inventory(root)
   switch (input.action) {
+    case "syncRead": {
+      const selected = Object.entries(input.files)
+      if (selected.length > 2500) throw new VaultError("Sync up to 2,500 notes.")
+      const result = []
+      let bytes = 0
+      for (const [id, name] of selected) {
+        if (!/^[a-f0-9]{24}$/.test(id) || !validPath(name))
+          throw new VaultError("Check paired files.")
+        const file = files.includes(name) ? name : null
+        if (!file || !validPath(file)) continue
+        const text = await source(root, file)
+        const { meta, title, body, tags } = parseNote(text, file)
+        if (hidden(meta)) continue
+        bytes += Buffer.byteLength(text)
+        if (bytes > 3000000) throw new VaultError("Sync up to 3 MB of notes.")
+        result.push({ id, title, text: body, tags, file, revision: hash(text) })
+      }
+      return result
+    }
     case "storage":
     case "backupNow": {
       if (input.action === "backupNow") {
@@ -425,8 +445,8 @@ export async function vaultRequest(directory, input) {
       const complete = input.action === "complete"
       if (!complete) checkDue(due)
       const next = complete
-        ? text.slice(0, offset) + "x" + text.slice(offset + 1)
-        : text.slice(0, row.suffix) + dueSuffix(due) + text.slice(row.end)
+        ? finishTask(text, row)
+        : text.slice(0, row.suffix) + dueSuffix(due, input.time, input.repeat) + text.slice(row.end)
       const id = await replace(root, file, next, revision)
       const label = complete ? "Task completed" : due ? "Due date updated" : "Due date removed"
       // Scheduling can shift every following offset in this file.
@@ -591,7 +611,9 @@ export async function vaultRequest(directory, input) {
     }
     case "backup": {
       const entries = []
+      const selection = input.files ? new Set(input.files) : null
       for (const file of files) {
+        if (selection && !selection.has(file)) continue
         if (slugifyFilePath(file).split("/").pop() === "index") continue
         if (!validPath(file))
           throw new VaultError(

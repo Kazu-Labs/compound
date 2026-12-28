@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/panel">
+    <TextView style="@style/Action" android:id="@+id/write" android:text="@string/write" android:textStyle="bold" />
+    <TextView style="@style/Action" android:id="@+id/task" android:text="@string/task" />
+    <TextView style="@style/Action" android:id="@+id/search" android:text="@string/search" />
+</LinearLayout>

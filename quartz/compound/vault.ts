@@ -66,6 +66,20 @@ export async function request<T>(action: string, fields: object = {}, undoing = 
   }
   if (notebook && action === "move" && "file" in fields && typeof fields.file === "string") {
     movePreferences(notebook, external, result.fromSlug, result.toSlug)
+    try {
+      const key = "compound.sync." + notebook
+      const config = JSON.parse(read(key) || "null")
+      if (config)
+        for (const [id, path] of Object.entries(config.files)) {
+          if (path === fields.file) {
+            config.files[id] = result.file
+            remember(key, JSON.stringify(config))
+            break
+          }
+        }
+    } catch {
+      /* A move remains valid even if sync settings need to be restored. */
+    }
     const from = draftKey(notebook, fields.file)
     const to = draftKey(notebook, result.file)
     const draft = read(from)

@@ -28,15 +28,25 @@ function rewriteLinks(file, text, linked, restoring = false) {
   })
 }
 
-export async function portable(directory) {
+export async function portable(directory, selection, media = true) {
   const root = await realpath(directory)
-  const { entries } = await vaultRequest(root, { action: "backup" })
+  if (
+    selection !== undefined &&
+    (!Array.isArray(selection) ||
+      !selection.length ||
+      selection.length > 2500 ||
+      selection.some((f) => typeof f !== "string"))
+  )
+    throw new VaultError("Choose 1–2,500 notes.")
+  const { entries } = await vaultRequest(root, { action: "backup", files: selection })
+  if (selection && selection.length !== entries.length)
+    throw new VaultError("A selected note is unavailable. Check your selection.")
   if (!entries.length) throw new VaultError("Add a note before exporting.")
   const linked = new Set()
   const files = Object.create(null)
   let bytes = 0
   for (const { file, text } of entries) {
-    const clean = rewriteLinks(file, text, linked)
+    const clean = media ? rewriteLinks(file, text, linked) : text
     files[file] = strToU8(clean)
     bytes += files[file].length
   }

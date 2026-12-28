@@ -1,3 +1,4 @@
+import { recommended } from "./platform"
 import { render } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import {
@@ -132,6 +133,25 @@ function App() {
   const [pos, seek] = useState(0)
   const [hidden, hide] = useState(false)
   const [drawer, show] = useState(false)
+  const [suggested, recommend] = useState("")
+  useEffect(() => {
+    const ua = (
+      navigator as Navigator & {
+        userAgentData?: {
+          platform: string
+          getHighEntropyValues: (
+            keys: string[],
+          ) => Promise<{ architecture: string; bitness: string }>
+        }
+      }
+    ).userAgentData
+    if (ua)
+      ua.getHighEntropyValues(["architecture", "bitness"])
+        .then(({ architecture, bitness }) => {
+          if (bitness === "64") recommend(recommended(ua.platform, architecture))
+        })
+        .catch(() => {})
+  }, [])
   const [download, modal] = useState(false)
   const [draft, edit] = useState<Note | null>(null)
   const [error, fail] = useState("")
@@ -764,20 +784,25 @@ function App() {
             </button>
             <h2 id="downloads">Download Compound</h2>
             <p>Version {version} · Free and open source</p>
-            {downloads.map(([label, ext, file]) => (
-              <a
-                href={
-                  repo +
-                  `/releases/download/v${version}/` +
-                  (ext === "ZIP" ? "" : `Compound-${version}-`) +
-                  file
-                }
-              >
-                <ArrowDownToLine />
-                {label}
-                <small>{ext}</small>
-              </a>
-            ))}
+            {[...downloads]
+              .sort((a, b) => Number(b[2] === suggested) - Number(a[2] === suggested))
+              .map(([label, ext, file]) => (
+                <a
+                  href={
+                    repo +
+                    `/releases/download/v${version}/` +
+                    (ext === "ZIP" ? "" : `Compound-${version}-`) +
+                    file
+                  }
+                >
+                  <ArrowDownToLine />
+                  {label}
+                  <small>
+                    {file === suggested ? "Recommended · " : ""}
+                    {ext}
+                  </small>
+                </a>
+              ))}
             <p>
               Desktop builds are unsigned. If your device blocks installation, keep security
               protections on and try the browser edition.

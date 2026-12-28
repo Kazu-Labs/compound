@@ -9,6 +9,7 @@ import {
   highlight,
   sentences,
   synthesize,
+  formats,
   type Style,
 } from "./reflect"
 
@@ -257,7 +258,7 @@ export function Combine({
           <label>
             Format
             <select value={style} onChange={(e) => choose(e.currentTarget.value as Style)}>
-              {["Summary", "Article", "Plan"].map((s) => (
+              {formats.map((s) => (
                 <option>{s}</option>
               ))}
             </select>

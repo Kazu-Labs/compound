@@ -1,4 +1,8 @@
-import { Agenda, Sample, Storage } from "./Home"
+import { preferences } from "./preferences"
+import { Pairing, useSync } from "./Sync"
+import { Sharing } from "./Sharing"
+import { Reminders } from "./Reminders"
+import { Agenda, Sample, Storage, Customize } from "./Home"
 import { SearchText } from "./SearchText"
 import { InboxReview } from "./InboxReview"
 import { Capture, Undo, Move, takeClip } from "./Capture"
@@ -17,6 +21,7 @@ import {
   Archive,
   Inbox,
   Settings,
+  Link2,
   Layers,
   ListChecks,
   ShieldCheck,
@@ -26,6 +31,7 @@ import {
   CircleHelp,
   Compass,
   FileText,
+  FilePenLine,
   Files,
   Folder,
   FolderOpen,
@@ -52,6 +58,8 @@ import { collectionOf, label, library, searchNotes, type Note } from "./library"
 import { Highlights, Rediscover, useDay, visits } from "./Rediscover"
 import { Notebook } from "./Notebook"
 import { draftKey, read, remember, request, type VaultInfo } from "./vault"
+import { Drafts } from "./DraftList"
+import { draftsFor, type LocalDraft } from "./drafts"
 import { Composer } from "./Composer"
 
 const icons: Record<string, typeof FileText> = {
@@ -111,8 +119,10 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   const writable = capture && local
   const [info, setInfo] = useState<VaultInfo>()
   const [welcome, setWelcome] = useState(false)
-  const [hasDraft, setHasDraft] = useState(false)
+  const [draftSlot, setDraftSlot] = useState<LocalDraft>()
+  const [draftCount, setDraftCount] = useState(0)
   const [clip, setClip] = useState(() => (writable && home ? takeClip() : undefined))
+  const [question, questionFor] = useState("")
   const [dialog, setDialog] = useState(clip ? "capture" : "")
   const [chosen, select] = useState<Note[]>([])
   const modal = useRef<HTMLDialogElement>(null)
@@ -179,6 +189,9 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   }, [current, info])
   const project = recentReads.find((n) => n.slug.startsWith("projects/"))
   const recent = dashboard && !searching
+  const [, redraw] = useState(0)
+  const prefs = preferences(info?.id)
+  const devices = useSync(info?.id, notes, !params.has("quick"))
 
   useEffect(() => {
     Promise.all([
@@ -202,7 +215,6 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         setInfo(result)
         if (result.external) setStars(readStars("compound.stars." + result.id))
         setWelcome(!read("compound.welcome." + result.id))
-        setHasDraft(!!read(draftKey(result.id)))
       })
       .catch(() => setStatus("Could not open notebook tools. Restart Compound to try again."))
   }, [])
@@ -214,6 +226,19 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         JSON.stringify({ ...visits(info.id), [current.slug]: today }),
       )
   }, [info, current, today])
+  useEffect(() => {
+    if (!info) return
+    const refresh = () => setDraftCount(draftsFor(info.id).length)
+    refresh()
+    function update(e: StorageEvent) {
+      if (!e.key || e.key.startsWith(draftKey(info!.id, ""))) {
+        refresh()
+        if (dialog === "drafts") redraw((n) => n + 1)
+      }
+    }
+    window.addEventListener("storage", update)
+    return () => window.removeEventListener("storage", update)
+  }, [info, dialog])
   function open(mode: string) {
     setDrawer(false)
     if (mode === "capture" && document.querySelector(".home-capture")) {
@@ -351,6 +376,12 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
     )
   }
   const themeLabel = dark ? "Switch to light mode" : "Switch to dark mode"
+  function canClose() {
+    return (
+      !modal.current?.querySelector("[data-unsaved]") ||
+      confirm("This draft could not be stored. Close and lose your latest changes?")
+    )
+  }
   function close() {
     modal.current?.close()
   }
@@ -396,6 +427,9 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   ]
   if (info) {
     actions.push(
+      ["Drafts", () => open("drafts")],
+      ["Pair devices", () => open("pair")],
+      ["Share a copy", () => open("share")],
       ["Storage & backup", () => open("storage")],
       ["Explore examples", () => open("sample")],
       ["Today", () => open("today")],
@@ -424,6 +458,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
     ])
   return (
     <>
+      {info && <Reminders id={info.id} notes={notes} url={url} />}
       {info && !dialog && <Undo id={info.id} url={url} current={current} />}
       {current && !dialog && <Preview notes={notes} />}
       {current &&
@@ -563,6 +598,17 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
                 : "Storage & backup"}
           </button>
         )}
+        {devices.state && (
+          <button class="help" onClick={() => open("pair")}>
+            {devices.busy
+              ? "Syncing…"
+              : devices.conflict
+                ? "Review changes"
+                : devices.status && devices.status !== "Synced"
+                  ? "Check sync"
+                  : "Devices synced"}
+          </button>
+        )}
         <button class="help" onClick={() => open("settings")}>
           <Settings />
           Settings & tools
@@ -694,7 +740,18 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
                 : filtered.length + " note" + (filtered.length === 1 ? "" : "s")}
             </p>
           </section>
-          {recent && info && <Capture inline id={info.id} today={today} done={dismissWelcome} />}
+          {recent && info && (
+            <Capture
+              inline
+              ask={(text) => {
+                questionFor(text)
+                open("ask")
+              }}
+              id={info.id}
+              today={today}
+              done={dismissWelcome}
+            />
+          )}
           {(!dashboard || !writable || searching || params.has("search")) && (
             <div class="searchbox">
               <Search />
@@ -776,14 +833,15 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
                 </button>
                 <button onClick={() => open("import")}>Import notes</button>
                 <button onClick={() => open("sample")}>Explore examples</button>
+                <button onClick={() => open("restore")}>Restore a backup</button>
                 {!!info.examples && <button onClick={() => setDialog("fresh")}>Start fresh</button>}
               </div>
             </section>
           )}
-          {recent && info && (!welcome || !!notes.length) && (
+          {recent && prefs.agenda && info && (!welcome || !!notes.length) && (
             <Agenda {...{ notes, today, url, open }} />
           )}
-          {recent && resume && !welcome && (
+          {recent && prefs.resume && resume && !welcome && (
             <div class="pick-up">
               <span>Continue writing</span>
               <a href={url + resume.slug + (resumeEdit ? "?resume" : "")}>
@@ -798,19 +856,26 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               )}
             </div>
           )}
-          {recent && hasDraft && (
-            <button
-              class="resume"
-              onClick={() => {
-                dismissWelcome()
-                setDialog("new")
-              }}
-            >
-              <Pencil />
-              Continue your draft <ArrowRight />
+          {recent && draftCount > 0 && (
+            <button class="resume" onClick={() => open("drafts")}>
+              <Pencil /> Drafts · {draftCount} <ArrowRight />
             </button>
           )}
-          {recent && !status && !welcome && !!notes.length && (
+          {recent && prefs.week && !welcome && (
+            <p class="week-stat">
+              Last 7 days ·{" "}
+              {
+                notes.filter(
+                  (n) =>
+                    n.date &&
+                    n.date.slice(0, 10) <= today &&
+                    Date.parse(n.date.slice(0, 10)) > Date.parse(today) - 7 * 86400000,
+                ).length
+              }{" "}
+              dated notes
+            </p>
+          )}
+          {recent && prefs.review && !status && !welcome && !!notes.length && (
             <Highlights {...{ notes, stars, today, url, open }} id={info?.id} />
           )}
           {!(recent && welcome && !notes.length && !status) && (
@@ -900,12 +965,23 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         }
         ref={modal}
         aria-labelledby="dialog-title"
+        onCancel={(e) => {
+          if (!modal.current?.querySelector(".focus-writing") && !canClose()) e.preventDefault()
+        }}
         onClose={() => {
+          questionFor("")
           setDialog("")
           setClip(undefined)
+          setDraftSlot(undefined)
         }}
       >
-        <button class="icon dismiss" aria-label="Close" onClick={() => modal.current?.close()}>
+        <button
+          class="icon dismiss"
+          aria-label="Close"
+          onClick={() => {
+            if (canClose()) close()
+          }}
+        >
           <X />
         </button>
         {dialog === "sort" && info && <InboxReview notes={inbox} url={url} done={close} />}
@@ -920,7 +996,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             }}
           />
         )}
-        {dialog === "tasks" && <Tasks notes={notes} url={url} />}
+        {dialog === "tasks" && <Tasks notes={notes} url={url} id={info?.id} />}
         {dialog === "combine" && (
           <Combine
             notes={notes}
@@ -939,6 +1015,11 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         {dialog === "project" && current && (
           <Project project={current} notes={notes} url={url} local={!!info} combine={combine} />
         )}
+        {dialog === "preferences" && info && (
+          <Customize id={info.id} update={() => redraw((n) => n + 1)} />
+        )}
+        {dialog === "pair" && info && <Pairing link={devices} notes={notes} />}
+        {dialog === "share" && info && <Sharing notes={notes} current={current} />}
         {dialog === "storage" && info && (
           <Storage
             open={open}
@@ -951,6 +1032,18 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             start={() => {
               dismissWelcome()
               open("new")
+            }}
+          />
+        )}
+        {dialog === "drafts" && info && (
+          <Drafts
+            id={info.id}
+            notes={notes}
+            start={() => open("new")}
+            resume={(draft, copy) => {
+              dismissWelcome()
+              setDraftSlot(draft)
+              open(draft.file && !copy ? "edit" : "new")
             }}
           />
         )}
@@ -974,6 +1067,29 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
               {dark ? <Sun /> : <Moon />}
               {themeLabel}
             </button>
+            {info && (
+              <button onClick={() => open("preferences")}>
+                <Settings />
+                Personalize Compound
+              </button>
+            )}
+            {info && (
+              <button onClick={() => open("drafts")}>
+                <FilePenLine /> Drafts
+              </button>
+            )}
+            {info && (
+              <button onClick={() => open("pair")}>
+                <Link2 />
+                Pair devices
+              </button>
+            )}
+            {info && (
+              <button onClick={() => open("share")}>
+                <Share2 />
+                Share a copy
+              </button>
+            )}
             <button onClick={() => combine(current ? [current] : [])}>
               <Layers />
               Combine notes
@@ -1018,7 +1134,9 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             </button>
           </section>
         )}
-        {dialog === "palette" && <Palette {...{ url, notes, actions }} />}
+        {dialog === "palette" && (
+          <Palette semantic={!!info && prefs.semantic} {...{ url, notes, actions }} />
+        )}
         {dialog === "tour" && (
           <Tour
             finish={() => {
@@ -1027,7 +1145,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             }}
           />
         )}
-        {dialog === "ask" && <Ask {...{ notes, url, writable }} />}
+        {dialog === "ask" && <Ask initial={question} {...{ notes, url, writable }} />}
         {(dialog === "history" || dialog === "trash") && info && (
           <Recovery file={dialog === "history" ? current?.filePath : undefined} url={url} />
         )}
@@ -1041,13 +1159,11 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
             initial={collection}
             notes={notes}
             id={info?.id}
-            file={dialog === "edit" ? current?.filePath : undefined}
-            onDraft={() => {
-              if (info) setHasDraft(!!read(draftKey(info.id)))
-            }}
+            file={dialog === "edit" ? (draftSlot?.file ?? current?.filePath) : undefined}
+            slot={draftSlot}
           />
         )}
-        {["tools", "fresh", "import"].includes(dialog) && info && (
+        {["tools", "fresh", "import", "restore"].includes(dialog) && info && (
           <Notebook
             trash={() => open("trash")}
             start={dialog}

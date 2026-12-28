@@ -59,8 +59,8 @@ subfolders, to a safe location. Save any changes to `quartz.config.yaml` separat
 The GitHub template does not automatically sync or back up changes.
 
 **Edit and recover drafts.** Open a note and choose **Edit**. Changing its title keeps the filename.
-If the file changes in another editor, Compound blocks a stale save. Copy the draft text first,
-discard the draft and reopen the note to merge your edits. Drafts are stored in plain text in this
+If the file changes in another editor, Compound blocks a stale save. In the beta, [compare both versions](development.md#resume-a-draft)
+and save a separate copy. In v0.5.0, copy your text before discarding a draft. Drafts are stored in plain text in this
 browser for this notebook and address. Clearing site data, changing ports or moving the folder can
 make them unavailable. Browser storage may be limited or disabled. Save important edits to disk.
 
@@ -105,6 +105,9 @@ Start the new copy and check a few notes and links before retiring the old folde
   not untrack previously committed files or erase history. Include this folder in your own backup.
 - The generated `public/` folder includes full-text search data. Review the entire output before
   publishing. Keep development servers off the public internet.
+- The beta stores Pocket data, sync credentials and local preferences in the browser profile.
+  Review [device pairing and recovery](relay.md#privacy-and-recovery) before enabling sync.
+  Local transcription and semantic suggestions require separate, optional services.
 - Files are plain text. Editors, backup tools and AI assistants with access can read them.
 
 ## Use your preferred AI

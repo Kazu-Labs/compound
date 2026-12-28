@@ -82,10 +82,39 @@ async function run() {
   const bundle = app.isPackaged
     ? join(process.resourcesPath, "compound")
     : join(__dirname, ".stage")
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) =>
-    callback(false),
+  const trusted = (contents, origin) =>
+    Boolean(
+      url &&
+      contents &&
+      !contents.isDestroyed() &&
+      (main?.webContents === contents || quick?.webContents === contents) &&
+      contents.getURL().startsWith(url) &&
+      origin &&
+      URL.canParse(origin) &&
+      new URL(origin).origin === new URL(url).origin,
+    )
+  session.defaultSession.setPermissionCheckHandler(
+    (contents, permission, origin, details) =>
+      trusted(contents, origin) &&
+      (permission === "notifications" || (permission === "media" && details.mediaType === "audio")),
   )
-  session.defaultSession.setPermissionCheckHandler(() => false)
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    if (!trusted(contents, details.requestingUrl) || !details.isMainFrame) return callback(false)
+    if (permission === "notifications") return callback(true)
+    if (permission !== "media" || details.mediaTypes?.join(",") !== "audio") return callback(false)
+    dialog
+      .showMessageBox({
+        message: "Allow Compound to record a voice note?",
+        detail: "Recording stops after two minutes. Transcription is optional and local.",
+        buttons: ["Cancel", "Allow"],
+        cancelId: 0,
+        defaultId: 0,
+      })
+      .then(
+        (r) => callback(r.response === 1),
+        () => callback(false),
+      )
+  })
   main = windowFor({ width: 1200, height: 820, minWidth: 360, minHeight: 480, show: !smoke })
   main.on("closed", () => app.quit())
   await main.loadFile(join(__dirname, "loading.html"))

@@ -1,6 +1,6 @@
 # Try the development build
 
-The source build is **1.0.0 beta 1**. The v0.5.0 installers have an earlier interface. Use the
+The source build is **1.0.0 beta 2**. The v0.5.0 installers have an earlier interface. Use the
 [pinned Node version](../.node-version) and run `npm ci`, then `npm run dev` from a clean
 checkout. Open the local address printed in the terminal. For a desktop build, follow the
 [desktop instructions](desktop.md#build-on-your-target-system).
@@ -11,6 +11,14 @@ On first launch, select **Start writing**, **Import notes** or **Explore example
 The three example notes let you follow links without adding files to your notebook.
 Home, Inbox, Tasks, Notes and Search are in the sidebar. Open **Settings & tools**
 for backups, the optional assistant and more.
+
+Moving from an older version? Back up the original folder. Choose **Restore a backup**
+on the welcome screen to preview a Compound JSON or ZIP backup before importing it.
+On a desktop upgrade with the same notebook, check the notes folder under **Storage & backup**
+before restoring anything.
+
+Choose **Settings & tools → Personalize Compound** to show or hide the agenda, recent work,
+older ideas and a seven-day note count. The same panel controls writing suggestions.
 
 ## Get a thought out of your head
 
@@ -25,7 +33,22 @@ change the title without breaking wiki links.
   This shortcut now saves to Inbox. **Today** still appends to the daily log.
 - Try the [optional browser clipper](../clipper/README.md) for a selection, article text or page link.
 - On Home, **Continue writing** reopens the last note or project. An unfinished edit opens in the editor.
-  Use **Continue your draft** for a new, unsaved note.
+  Open [Drafts](#resume-a-draft) for other unfinished notes.
+
+The capture box offers actions as you type. For example, try `Meeting with Sam` to insert an
+agenda or `What helped my writing?` to search the notebook from Home. Pasting a URL saves the
+link. Use the web clipper on the page to include readable article text.
+
+## Voice notes
+
+Choose the microphone on Home or in Quick capture. Allow microphone access, record for up
+to two minutes and choose **Stop recording**. Review the audio. **Save audio** downloads
+a WAV file. Keep that file before closing or saving the capture if you want the recording.
+
+**Transcribe locally** requires a separate whisper.cpp installation and a local speech model.
+For example, start `whisper-server --host 127.0.0.1 --port 8178 -m /path/to/ggml-base.en.bin`.
+Only the transcription button sends the recording to that local service. Review the returned
+text, edit the first line to change the title, or choose **Make task** for a spoken reminder.
 
 ## Clear the Inbox
 
@@ -54,6 +77,27 @@ another app during review, choose **Reload capture** to check it again before mo
 Drop, paste or attach PNG, JPEG, GIF, WebP and PDF files up to 12 MB each. Compound copies
 them into `attachments/` immediately. Discarding a draft leaves its attachments there.
 
+## Resume a draft
+
+**New note** always starts with a blank page. Write a title or a few lines, close the editor
+and start another note. Open **Drafts** on Home or in **Settings & tools** to return to
+either one. You can also press **Ctrl+K** or **⌘+K** and type `>drafts`.
+
+- The [draft list](preview/drafts.png) shows new notes and unfinished edits for this notebook.
+  With five or more drafts, search by title or text. Select a draft to resume it.
+- If a saved note changed in another window or editor, choose **View saved version** to
+  [compare both versions](preview/recovery.png). Choose **Save as a new note**, check the
+  title and select **Save copy**. The original stays unchanged. When the original is
+  unavailable, open the draft as a copy.
+- **Download draft** saves the title, tags and text as Markdown, even before you finish
+  the title. Linked files stay in the notebook. **Discard draft** removes only the local
+  draft after confirmation.
+
+Drafts use plain text in this browser profile on this device. Save important work as notes
+before changing profiles or clearing browser data. If storage is full, leave the editor open
+until you have saved the note or downloaded the draft. Home and the desktop **Quick capture**
+window share a separate input. Return to that box for an unfinished capture.
+
 ## Find a thought again
 
 Search locally in English with phrases such as `ideas I had last week about marketing`,
@@ -79,6 +123,15 @@ hashtags and related notes. Select a suggestion to apply it. These suggestions r
 - Open **Weekly digest** on Home to see the last seven days of dated notes, frequently used
   tags, excerpts and up to 20 unfinished tasks. Save your takeaway to today's note.
 
+### Optional local meaning search
+
+Run Ollama with the `nomic-embed-text` model installed. For example, use `ollama pull nomic-embed-text`
+before going offline. Enable **Search and suggest by meaning** in **Personalize Compound**.
+After you pause in the command palette or editor, Compound sends excerpts from up to 2,000
+visible notes and your query or draft excerpt to the local embedding service. Keyword search
+continues to work without it. Expand a resurfaced idea to see the reason and choose **Helpful**
+or **Stop suggesting this note**. Reset feedback in the same preferences panel.
+
 ## Plan your day
 
 Home shows the first three overdue or due tasks and undated items from today's note, with
@@ -98,18 +151,40 @@ the project note and choose **Project workspace**.
   elsewhere, choose **Reload tasks** and review it before trying again.
 
 You can also type `- [ ] Send the draft 📅 2027-01-15` in any visible note. Compound reads
-the date at the end of the line. Due dates organize the list locally and do not send reminders.
+the date at the end of the line. Type `Call Sam tomorrow at 3pm` or `Review progress every week at 9am`
+and check the proposed schedule. On Home, choose **Make task** before saving.
+
+- Open the calendar to set a time or choose daily, weekly or monthly repetition. A task such as
+  `- [ ] Review 🔁 weekly ⏰ 09:00 📅 2027-01-15` creates the next occurrence when completed
+  in Compound. The next date follows the previous deadline. A short month clamps to its last day.
+- Choose **Enable reminders** in Tasks to allow system notifications for timed tasks. Keep the
+  notebook open. Sleeping devices and background tabs can delay alerts. A date without a time
+  only appears in the agenda. **Snooze 15 min** reschedules the task from now.
+- **Export calendar** downloads dated tasks matching the current filter as an ICS file with
+  local times. Import it into your calendar. This is a snapshot. Changes in the calendar stay there.
 
 ## Work across notes
 
 - **Project workspace** appears on a note in Projects. Link notes with `[[` or give them a
   common tag to group them. Write “Decision” before an agreement to include it in the decisions list.
-- **Settings & tools → Combine notes** turns 2–10 notes into an editable summary, article
-  draft or plan with links. It extracts sentences and groups themes locally. Review the
+- **Settings & tools → Combine notes** turns 2–10 notes into a summary, article, plan, project brief,
+  meeting agenda, study guide, flashcards, research outline, action list or email with source links. It extracts sentences and groups themes locally. Review the
   wording and check the sources, then save a new note. The originals stay unchanged.
 - **Settings & tools → Knowledge review** shows highlights from the past 30 days, notes
   opened on multiple days and older notes with no recent visits. Visit counts stay in
   this browser profile.
+
+## Share a copy
+
+Choose **Settings & tools → Share a copy**. Select individual notes or start from a project
+and select its related notes. Review the selection and the exported text.
+
+- **Preview HTML / PDF** creates a self-contained reading copy with titles and text. Markdown
+  is shown literally. File references may appear, but local attachments are excluded.
+  Use **Save HTML** or **Print / PDF** and select a PDF printer.
+- **Preview ZIP with files** includes the original Markdown metadata and linked Compound
+  attachments. Inspect the file list before saving. The exported copy can be edited by its
+  recipient. No public link is created.
 
 ## Ask a question
 
@@ -154,7 +229,10 @@ The backup date only describes copies on this device.
 ## Capture on your phone
 
 [See Compound Pocket](preview/pocket.png). Pocket saves thoughts, links and tasks in your phone
-browser. Your computer can be off. Pocket has no account and transfers captures by file.
+browser. Your computer can be off. Search, edit, complete checkboxes or attach a compressed photo.
+**Dictate** uses on-device recognition where supported. **Record voice** provides a separate
+audio download. Export by file below, or [set up encrypted sync](relay.md) on a trusted host.
+See [phone widgets and app shortcuts](../widgets/README.md) for quick access.
 
 1. Open **Settings & tools → Storage & backup → Download phone companion**. Move the HTML
    file to your phone. Open it in a browser that runs local HTML and permits storage. If your
@@ -167,7 +245,13 @@ browser. Your computer can be off. Pocket has no account and transfers captures 
    Review the list and restore. Open **Inbox** to find the new files. Previously imported filenames
    are skipped. Remove entries on the phone only after confirming the transfer.
 
-**Hosted option for iPhone or Android**. Serve only the five files in
+Pocket keeps unfinished captures, including the Task choice and selected photo, in local
+browser storage when available. Reopen Pocket to resume the latest draft. A shared link
+opens separately. Select **Resume** below the capture box to switch back. Use **Save here**
+to include a capture in export or sync. Finish edits to existing notes and download voice
+recordings before leaving.
+
+**Hosted option for iPhone or Android**. Serve the static app files in
 [`quartz/static/pocket/`](../quartz/static/pocket/) together on a trusted HTTPS origin.
 Keep the notebook and its local server private. Open the address once online, choose
 **Add to Home Screen** and check that Pocket reopens offline before relying on it.
@@ -208,7 +292,7 @@ Browser drafts, reading history, saved searches and undo state stay on this devi
 
 - Open a note and choose **Version history and trash**. Preview and restore a version, or
   move the note to Trash. Compound keeps up to 50 previous versions per path for edits
-  made in the app. If a file changed elsewhere, copy your draft before reopening the note.
+  made in the app. If a file changed elsewhere, [compare and keep both versions](#resume-a-draft).
 - Choose **Import & backup → Trash** to restore a deleted note. Rename conflicting files first.
   Trash stays on disk until restored or removed from the recovery folder.
 - **Import & backup → Automatic backups** shows up to 14 daily copies. Compound takes one
