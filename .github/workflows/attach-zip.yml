@@ -1,0 +1,149 @@
+name: Stage the verified Compound 1.0.0-beta.2 packages
+on:
+  push:
+    branches: [package-compound-v1.0.0-beta.2]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    if: github.repository == 'Kazu-Labs/compound'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_REPO: Kazu-Labs/compound
+      TARGET: '308ae58bc24e5f4d0922a3f6c8c40601efe87043'
+      RUN: '52251713006'
+      DRAFT: '501684152'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: '308ae58bc24e5f4d0922a3f6c8c40601efe87043'
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ".node-version"
+      - name: Reproduce the tested browser ZIP and offline companion
+        run: |
+          test "$(git rev-parse HEAD)" = "$TARGET"
+          set -e
+          mkdir -p assets packages
+          git archive --format=zip --prefix=Compound/ -o assets/Compound.zip HEAD -- quartz scripts package.json package-lock.json .node-version .npmrc tsconfig.json LICENSE.txt 'Start Compound.command' 'Start Compound.cmd' globals.d.ts index.d.ts quartz.config.yaml quartz.config.default.yaml quartz.ts docs/writing-notebook.json
+          python3 - <<'PY'
+          from zipfile import ZipFile, ZipInfo
+          with ZipFile('assets/Compound.zip','a') as archive:
+              archive.writestr(ZipInfo('Compound/content/index.md'),'---\ntitle: Compound\n---\n')
+              archive.writestr(ZipInfo('Compound/README.md'),"""# Compound 1.0.0 beta 2
+
+          1. Extract the entire ZIP to a new writable folder such as Documents.
+          2. Open **Start Compound.cmd** on Windows or **Start Compound.command** on Mac or Linux.
+             Linux users can also run `sh "Start Compound.command"` from this folder.
+          3. Wait for the browser to open. The first launch needs internet access to download Node.js and dependencies. Keep the terminal open and press Ctrl+C to stop Compound.
+
+          Choose **Explore examples** or type a thought on Home and save it to Inbox. To try seven linked notes, open **Settings & tools → Import & backup → Restore notes** and select `docs/writing-notebook.json`.
+
+          This folder starts with an empty notebook. Keep a backup of the entire `content` folder. Drafts stay in this browser until you save or discard them.
+
+          [Read the beta guide](https://github.com/Kazu-Labs/compound/blob/v1.0.0-beta.2/docs/development.md)
+          """)
+          with ZipFile('assets/Compound.zip') as z:
+              assert z.testzip() is None
+              assert z.getinfo('Compound/Start Compound.command').external_attr>>16 & 0o111
+              assert b'\r\n' in z.read('Compound/Start Compound.cmd')
+              assert [n for n in z.namelist() if n.startswith('Compound/content/')] == ['Compound/content/index.md']
+          PY
+          cp docs/writing-notebook.json assets/
+          echo '2800bdc8cea8bdf1920ae26407ca6e02c84304fa440ddce1fdfb8d0e6d105cd5  assets/Compound.zip' | sha256sum -c -
+          unzip -q assets/Compound.zip -d "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP/Compound" && npm ci --no-fund --no-audit && npm run build)
+          cp "$RUNNER_TEMP/Compound/public/static/pocket/compound-pocket.html" assets/Compound-Pocket.html
+          echo 'ee8dda757fd1286d4fc07418bd1f36738c89417a5c38b570ec19b16029c16eef  assets/Compound-Pocket.html' | sha256sum -c -
+      - name: Download the four approved artifacts from this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GH_REPO/actions/runs/$RUN --jq 'select(.head_branch=="main" and .event=="push" and .conclusion=="success" and .path==".github/workflows/build.yml").head_sha')" = "$TARGET"
+          test "$(gh api repos/$GH_REPO/releases/$DRAFT --jq 'select(.draft and .prerelease and .tag_name=="v1.0.0-beta.2").target_commitish')" = "$TARGET"
+          cd packages
+          while read -r id hash platform; do
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$platform.zip"
+            echo "$hash  $platform.zip" | sha256sum -c -
+            unzip -q "$platform.zip" -d "$platform"
+          done <<'PACKAGES'
+          18035071006 87304f77964a6e3522800b14130cebf1b2d52e91b2633f70748014519afd3b5d macos-15
+          18031323639 1be54a8067e107e83361454999756f41e93f6705cb91543e7035ad07f8ba2196 windows-latest
+          18031318404 c636e7e2f67b5d4dce5348ea6f0b71cda41d39639b492ad02acc27d04fbeedfb macos-15-intel
+          18030779824 b829a498ff8b1f1aeb43d98aef205a508d1969ed62fc9ce7057065259075dd3e ubuntu-latest
+          PACKAGES
+      - name: Validate installer sizes, formats and SHA-512, then merge Mac updater entries
+        shell: python
+        run: |
+          import base64,hashlib,pathlib,shutil,yaml,zipfile
+          from pathlib import Path
+          out=Path("assets")
+          expected = {
+              'macos-15': ('latest-mac.yml', ['mac-arm64.zip','mac-arm64.dmg']),
+              'macos-15-intel': ('latest-mac.yml', ['mac-x64.zip','mac-x64.dmg']),
+              'ubuntu-latest': ('latest-linux.yml',['linux-x86_64.AppImage','linux-amd64.deb']),
+              'windows-latest': ('latest.yml',['win-x64.exe'])
+          }
+          for platform,(name,formats) in expected.items():
+              folder=Path('packages',platform)
+              info=yaml.safe_load((folder/name).read_text())
+              assert info['version']=='1.0.0-beta.2'
+              names={'Compound-1.0.0-beta.2-'+suffix for suffix in formats}
+              assert {item['url'] for item in info['files']}==names
+              assert info['path'] in names
+              for item in info['files']:
+                  file=folder/item['url']
+                  assert file.stat().st_size==item['size'] and item['size']>50000000
+                  with file.open('rb') as f:
+                      assert base64.b64encode(hashlib.file_digest(f,'sha512').digest()).decode()==item['sha512']
+                  if item['url']==info['path']:
+                      assert info['sha512']==item['sha512']
+                  with file.open('rb') as f:
+                      if file.suffix=='.dmg':
+                          f.seek(-512,2)
+                          assert f.read(4)==b'koly'
+                      elif file.suffix=='.zip':
+                          with zipfile.ZipFile(f) as archive:
+                              assert archive.testzip() is None
+                              assert 'Compound.app/Contents/MacOS/Compound' in archive.namelist()
+                      else:
+                          magic={'.exe':b'MZ','.AppImage':b'\x7fELF','.deb':b'!<arch>'}[file.suffix]
+                          assert f.read(len(magic))==magic
+                  shutil.copy(file,out)
+                  if file.suffix in ('.zip','.dmg','.exe'):
+                      blockmap=folder/(file.name+'.blockmap')
+                      assert blockmap.stat().st_size>0
+                      shutil.copy(blockmap,out)
+              dest=out/name
+              if dest.exists():
+                  assert name=='latest-mac.yml'
+                  arm=yaml.safe_load(dest.read_text())
+                  arm['files'].extend(info['files'])
+                  info=arm
+              dest.write_text(yaml.safe_dump(info,sort_keys=False))
+          assert len(list(out.iterdir()))==18
+      - name: Upload to this draft only and confirm every SHA-256 digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd assets
+          sha256sum * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+          test "$(gh api repos/$GH_REPO/releases/$DRAFT --jq 'select(.draft and .prerelease and .tag_name=="v1.0.0-beta.2").target_commitish')" = "$TARGET"
+          gh api repos/$GH_REPO/releases/$DRAFT --jq '.assets[]|[.name,.digest]|@tsv' > ../existing
+          for file in *; do
+            hash="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            if grep -Fxq "$file"$'\t'"$hash" ../existing; then continue; fi
+            for delay in 1 5 15; do
+              gh release upload v1.0.0-beta.2 "$file" && break
+              sleep "$delay"
+              test "$(gh api repos/$GH_REPO/releases/$DRAFT --jq ".assets[]|select(.name==\"$file\").digest")" = "$hash" && break
+            done
+          done
+          sha256sum * | sort -k2 > ../local
+          gh api repos/$GH_REPO/releases/$DRAFT --jq '.assets[]|select(.state=="uploaded")|[.digest[7:],.name]|join("  ")' | sort -k2 > ../remote
+          diff -u ../local ../remote
+          cat ../local
