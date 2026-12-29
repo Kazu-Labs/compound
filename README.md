@@ -1,13 +1,59 @@
 # Compound
 
 [![Build and installer checks](https://github.com/Kazu-Labs/compound/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Kazu-Labs/compound/actions/workflows/build.yml)
-[Latest release](https://github.com/Kazu-Labs/compound/releases/latest) · [MIT license](LICENSE.txt)
+[Stable v0.5.0](https://github.com/Kazu-Labs/compound/releases/latest) · [Prerelease v1.0.0-beta.2](https://github.com/Kazu-Labs/compound/releases/tag/v1.0.0-beta.2) · [MIT license](LICENSE.txt)
 
-**A local Markdown notebook for macOS, Windows and Linux.** Search a phrase you remember,
-follow a link to an old journal entry and see which drafts grew out of it. Your notes stay
-in ordinary files on your computer. No account or API key required.
+**A local Markdown notebook for macOS, Windows and Linux.** Capture a thought, link it to an old note and find it again with a phrase you remember. Your notes live in ordinary files on your computer. No account or AI setup required.
 
-[Download v0.5.0](#download-compound-v050) · [Try the demo notebook](#try-the-demo-notebook) · [Browser setup](#start-in-three-steps) · [Use AI](#use-your-preferred-ai) · [Get help](#get-help)
+[Download Compound](#download-compound) · [Try the beta](#try-the-beta-in-a-minute) · [Watch the 24-second walkthrough](docs/preview/compound-beta.mp4?raw=true) · [Get help](#get-help)
+
+<a name="download-compound-v050"></a>
+
+## Download Compound
+
+Choose **v1.0.0-beta.2** to try the new Home screen, draft recovery and scheduled tasks.
+Choose **v0.5.0** for the current stable release. Install the beta manually.
+
+| Your computer          | Beta 2                                                                                                                             | Stable v0.5.0                                                                                                          | How to install                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Mac with Apple silicon | [Beta DMG](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/Compound-1.0.0-beta.2-mac-arm64.dmg)              | [Stable DMG](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-mac-arm64.dmg)              | Drag Compound to Applications.                                    |
+| Mac with Intel         | [Beta DMG](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/Compound-1.0.0-beta.2-mac-x64.dmg)                | [Stable DMG](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-mac-x64.dmg)                | Drag Compound to Applications.                                    |
+| Windows 10 or 11 (x64) | [Beta EXE](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/Compound-1.0.0-beta.2-win-x64.exe)                | [Stable EXE](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-win-x64.exe)                | Run the installer.                                                |
+| Ubuntu or Debian (x64) | [Beta DEB](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/Compound-1.0.0-beta.2-linux-amd64.deb)            | [Stable DEB](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-linux-amd64.deb)            | Open in your software installer.                                  |
+| Other Linux (x64)      | [Beta AppImage](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/Compound-1.0.0-beta.2-linux-x86_64.AppImage) | [Stable AppImage](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-linux-x86_64.AppImage) | Allow execution in file properties, then open.                    |
+| Local browser version  | [Beta ZIP](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/Compound.zip)                                     | [Stable ZIP](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound.zip)                              | Extract the folder and [run the launcher](#start-in-three-steps). |
+
+**Which Mac?** Check **Apple menu → About This Mac**. An Apple M-series chip means Apple silicon.
+
+**Already using Compound?** [Back up your notebook](docs/desktop.md#your-notebook) before upgrading.
+The desktop beta can open your existing notes. To try it separately, unzip the
+[beta browser version](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/Compound.zip) into a new folder.
+
+The desktop installers are unsigned and the Mac builds are not notarized. If your system blocks
+installation, keep its protections on and try the [browser setup](#start-in-three-steps).
+
+## Try the beta in a minute
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview/dark.png">
+  <img alt="Compound beta Home with a quick capture box, today's tasks and recent notes." src="docs/preview/home.png">
+</picture>
+
+1. Choose **Explore examples** to follow links between three sample notes. Your notebook stays unchanged.
+2. Return to Home. Type `Call Sam tomorrow at 3pm`, choose **Make task** and check the date before saving. Open **Tasks** to [set a repeat schedule](docs/development.md#plan-your-day).
+3. Choose **New note**, write a line and close the editor. Open **Drafts** on Home to [pick up where you left off](docs/development.md#resume-a-draft). Save it to include it in notebook backups.
+
+For the [seven notes from the walkthrough](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/writing-notebook.json), open **Settings & tools → Import & backup → Restore notes** and select the downloaded JSON file. Review the list before restoring.
+
+**On your phone**, [download Compound Pocket](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/Compound-Pocket.html) and open it in a browser that supports local HTML.
+Capture ideas offline and transfer them by file. [Phone setup](docs/development.md#capture-on-your-phone)
+covers the hosted option and [optional encrypted sync](docs/relay.md) on a server you control.
+
+[Beta guide](docs/development.md) · [Release notes](https://github.com/Kazu-Labs/compound/releases/tag/v1.0.0-beta.2) · [SHA-256 checksums](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/SHA256SUMS.txt) · [Web clipper](clipper/README.md) · [Build from source](docs/desktop.md#build-on-your-target-system)
+
+## Desktop app
+
+The following walkthrough shows **stable v0.5.0**. For the beta, see the [new interface and workflows](docs/development.md).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/dark.png">
@@ -16,46 +62,6 @@ in ordinary files on your computer. No account or API key required.
 </picture>
 
 [Watch the 25-second demo (MP4)](docs/compound-demo.mp4?raw=true) · [Home](docs/home.png) · [Light](docs/reading.png) · [Dark](docs/dark.png) · [Mobile](docs/mobile.png)
-
-## Download Compound v0.5.0
-
-| Your computer          | Download                                                                                                               | How to install                                         |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Mac with Apple silicon | [Mac DMG (Apple silicon)](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-mac-arm64.dmg) | Open the DMG and drag Compound to Applications.        |
-| Mac with Intel         | [Mac DMG (Intel)](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-mac-x64.dmg)           | Open the DMG and drag Compound to Applications.        |
-| Windows 10 or 11 (x64) | [Windows EXE](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-win-x64.exe)               | Open the installer. Compound starts when it finishes.  |
-| Ubuntu or Debian (x64) | [Linux DEB](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-linux-amd64.deb)             | Open the package in your software installer.           |
-| Other Linux (x64)      | [Linux AppImage](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound-0.5.0-linux-x86_64.AppImage)  | Allow execution in file properties, then double-click. |
-
-**Which Mac?** Open the **Apple menu → About This Mac**. Choose Apple silicon if you see an Apple chip
-such as M1 or M4, or Intel if you see an Intel processor.
-
-These installers are unsigned. macOS and Windows may block them. Keep your security settings
-enabled and try the [browser version](#start-in-three-steps) if needed.
-
-[![Download Compound for the browser (ZIP)](docs/download.svg)](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound.zip)
-
-## Try the development version
-
-The installers above contain v0.5.0. The [source build](docs/development.md) is **1.0.0 beta 2**.
-
-[Watch the beta walkthrough](docs/preview/compound-beta.mp4?raw=true) · [Home in light mode](docs/preview/home.png) · [Dark mode](docs/preview/dark.png) · [Recurring tasks](docs/preview/schedule.png) · [Phone capture](docs/preview/pocket.png)
-
-Start with **Explore examples** or type a thought directly on Home. Save it to **Inbox**,
-or choose **Task** to add it to today’s agenda. **Ctrl+K** or **⌘+K** searches your notebook
-and previews matches. Try `ideas I had last week about writing`.
-
-- [Resume a draft](docs/development.md#resume-a-draft) or keep both versions when a note changes elsewhere.
-- [Plan your day](docs/development.md#plan-your-day). Try `Call Sam tomorrow at 3pm` and choose **Make task**.
-- [Record a thought](docs/development.md#voice-notes), create a study guide or [share selected notes](docs/development.md#share-a-copy).
-- [Capture on your phone](docs/development.md#capture-on-your-phone) while your computer is off. Transfer a file or [pair devices](docs/relay.md).
-- [Move your notebook](docs/development.md#take-your-files-with-you) with a Markdown ZIP, including linked images and PDFs.
-
-[Development guide](docs/development.md) · [Web clipper](clipper/README.md) · [Build the desktop app](docs/desktop.md#build-on-your-target-system)
-
-The walkthrough below describes v0.5.0.
-
-## Desktop app
 
 Open Compound and allow a minute for the first launch. Everything you need is included.
 New desktop notebooks start empty. [Try the sample notebook](#try-the-demo-notebook) or write your first note.
@@ -90,10 +96,10 @@ to follow the video. You can also find the file in [docs](docs/writing-notebook.
 
 ## Start in three steps
 
-The **browser version** runs locally with a starter notebook about reading. The writing notes from the video are optional.
+Both versions run on your computer. The beta starts empty. Stable includes a starter notebook about reading.
 
-1. [Download Compound.zip](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound.zip)
-   and extract the whole folder somewhere you want to keep it, such as Documents.
+1. Download the [beta ZIP](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/Compound.zip) or [stable ZIP](https://github.com/Kazu-Labs/compound/releases/download/v0.5.0/Compound.zip).
+   Extract the whole archive into a new folder in Documents. Keep this folder with your notes.
 2. Open the launcher for your computer.
 
    | System           | Launcher                                                |
@@ -106,8 +112,8 @@ The **browser version** runs locally with a starter notebook about reading. The 
    install Node.js and dependencies in the folder. Leave the terminal open while you work.
    Press **Ctrl+C** to stop. Next time, open the same launcher, even offline.
 
-On first launch, choose **Explore examples** for the walkthrough, **Import Markdown** to bring
-your own notes or **Start fresh** to move the untouched examples aside.
+On first launch, choose **Explore examples**. For the beta, follow the [one-minute tour](#try-the-beta-in-a-minute).
+The linked-note exercise below uses the stable version’s reading notebook.
 
 For Git history, [use the GitHub template](https://github.com/Kazu-Labs/compound/generate),
 choose **Private**, clone your copy and start at step 2.
@@ -149,7 +155,7 @@ These suggestions run locally without a model or an account. Visit dates stay in
 
 ## Import and back up notes
 
-Open **Import & backup** in the sidebar.
+In the beta, open **Settings & tools → Import & backup**. In v0.5.0, open **Import & backup** in the sidebar.
 
 - **Import Markdown** copies trusted `.md` files or a folder into `content/notes/`. Preview the list
   before importing. Existing notes and the original files stay unchanged.
@@ -163,9 +169,10 @@ folder. Publishing the repository or generated site can expose your notes.
 
 ## Use your preferred AI
 
-Choose **Use with AI** in the sidebar, select notes and ask a question. Choose
+Open **Settings & tools → Use with AI** in the beta or **Use with AI** in the v0.5.0 sidebar.
+Select notes and ask a question. Choose
 **Review prompt**, check the text, then **Copy prompt** and paste it into your chat.
-Compound sends nothing automatically. Once you paste, the chat provider’s privacy settings apply.
+Only the selected text goes into the prompt. Once you paste, the chat provider’s privacy settings apply.
 
 **For assistants with file access**, open the project folder in Codex, Cursor, Claude Code,
 Gemini CLI or a similar tool. Try this with the sample notes.

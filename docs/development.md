@@ -1,9 +1,11 @@
-# Try the development build
+# Try Compound 1.0 beta 2
 
-The source build is **1.0.0 beta 2**. The v0.5.0 installers have an earlier interface. Use the
-[pinned Node version](../.node-version) and run `npm ci`, then `npm run dev` from a clean
-checkout. Open the local address printed in the terminal. For a desktop build, follow the
-[desktop instructions](desktop.md#build-on-your-target-system).
+[Download the beta](../README.md#download-compound) for macOS, Windows, Linux or a local browser.
+This guide covers **v1.0.0-beta.2**. The stable v0.5.0 installers have an earlier interface.
+
+To run from source, use the [pinned Node version](../.node-version) and run `npm ci`, then
+`npm run dev` from a clean checkout. Open the local address printed in the terminal.
+For a desktop build, follow the [desktop instructions](desktop.md#build-on-your-target-system).
 
 [Watch the beta walkthrough](preview/compound-beta.mp4?raw=true) · [Light](preview/home.png) · [Dark](preview/dark.png)
 

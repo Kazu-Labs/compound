@@ -7,30 +7,33 @@ minute. Later launches reuse it. Writing, search and rediscovery work offline.
 
 ## Install the desktop app
 
-[Choose your download](../README.md#download-compound-v050) for macOS, Windows or Linux.
-You can download directly without signing in to GitHub. If you use the
-[release page](https://github.com/Kazu-Labs/compound/releases/tag/v0.5.0), choose the DMG,
-EXE, DEB or AppImage. The Mac ZIPs, YAML files and block maps are for the updater.
+[Choose your download](../README.md#download-compound) for macOS, Windows or Linux.
+You can download directly without signing in to GitHub. On the
+[beta](https://github.com/Kazu-Labs/compound/releases/tag/v1.0.0-beta.2) or
+[stable](https://github.com/Kazu-Labs/compound/releases/tag/v0.5.0) release page, choose
+the DMG, EXE, DEB or AppImage. The Mac ZIPs, YAML files and block maps are for the updater.
 
-The v0.5.0 installers have no publisher certificate or Apple notarization. Keep system
+Both releases are unsigned and the Mac builds lack Apple notarization. Keep system
 protections enabled. If your device blocks the app, try the
 [browser ZIP](../README.md#start-in-three-steps) or [manual setup](setup.md#manual-setup)
 if permitted by your device policy.
 
 For Linux AppImage, open a terminal in the download folder if your file manager doesn't
-offer an option to allow execution.
+offer an option to allow execution. For the beta, use the following commands. For stable,
+replace `1.0.0-beta.2` with `0.5.0`.
 
 ```sh
-chmod +x Compound-0.5.0-linux-x86_64.AppImage
-./Compound-0.5.0-linux-x86_64.AppImage
+chmod +x Compound-1.0.0-beta.2-linux-x86_64.AppImage
+./Compound-1.0.0-beta.2-linux-x86_64.AppImage
 ```
 
 ## Your notebook
 
-The app starts empty. To migrate from the browser launcher, download a backup there and
+A fresh desktop install starts empty. Existing users should back up the notes folder before
+installing the beta. To migrate from the browser launcher, download a backup there and
 choose **Import & backup → Restore notes** in the app. The two notebooks are independent.
 For a migration including attachments on v0.5.0, close both copies and use a full folder backup.
-If both copies use the development build, you can also [move notes and linked attachments
+If both copies use the beta, you can also [move notes and linked attachments
 by ZIP](development.md#take-your-files-with-you).
 
 **Compound → Show notes folder** opens the desktop notebook. The default locations are
@@ -47,8 +50,8 @@ and stores drafts and visit dates in its own browser profile.
 
 Leave Compound running, even when minimized. From another app press **Ctrl+Shift+Space**
 (**⌘+Shift+Space** on Mac). Press **Ctrl+Enter** or **⌘+Enter** to save and close the window.
-The development version saves a separate file in **Inbox**. In v0.5.0 it appends to today’s daily log.
-Choose **Today** in the development build to keep adding entries to a daily log. **Esc** closes it and keeps the draft on this device.
+The beta saves a separate file in **Inbox**. In v0.5.0 it appends to today’s daily log.
+Choose **Today** in the beta to keep adding entries to a daily log. **Esc** closes it and keeps the draft on this device.
 If another app or your desktop environment reserves the shortcut, use **Compound → Quick capture**.
 
 The beta asks for microphone access when you record a [voice note](development.md#voice-notes).
@@ -56,6 +59,8 @@ Use **Tasks → Enable reminders** for desktop notifications. Timed alerts can s
 on your lock screen. Keep the app open for reminders, or export your calendar for use elsewhere.
 
 ## Updates
+
+Install prereleases manually. The desktop updater checks for stable releases.
 
 The packaged Windows, Mac and AppImage builds check Kazu-Labs/compound on GitHub at startup
 and every six hours. Use **Compound → Check for updates** to check manually. When a newer
@@ -67,7 +72,7 @@ In the beta, the download prompt offers **When I quit** and **Restart now**. Sav
 before restarting. **Check for updates** reopens the choice after the download finishes.
 
 Automatic delivery requires a newer published desktop release with matching update metadata
-and binaries. Mac updates require signed builds. For v0.5.0 on Mac, install the next version manually.
+and binaries. Mac updates require signed builds. On Mac, install the next version manually.
 If you fork Compound, configure your own update provider in `desktop/package.json` before distribution.
 
 ## Build on your target system
