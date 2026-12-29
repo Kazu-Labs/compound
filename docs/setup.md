@@ -74,7 +74,7 @@ Filenames must be unique across collections. Duplicate names, reserved index pag
 notes are skipped. Review the skipped list and rename conflicting files before retrying.
 Check links after importing, especially paths to attachments. Markdown imports and JSON restores
 are limited to 32 MiB including JSON formatting. Split large imports into batches.
-In the development build, [Compound ZIPs](development.md#take-your-files-with-you) also
+In the beta, [Compound ZIPs](development.md#take-your-files-with-you) also
 carry linked images and PDFs and have a separate 128 MiB limit before compression.
 
 **Back up and restore.** Choose **Download backup** for a portable JSON copy of your visible
@@ -92,8 +92,8 @@ Only untouched examples are moved into a JSON backup in `.compound/recovery/`. E
 and your own notes stay in place. Links to removed examples may stop working.
 The recovery folder is hidden on some systems and ignored by Git. Copy it before reinstalling.
 
-**Update a ZIP copy.** Extract the [latest browser ZIP](https://github.com/Kazu-Labs/compound/releases/latest/download/Compound.zip)
-into a separate folder. Move its sample `content/` folder aside and copy your backed-up `content/`
+**Update a ZIP copy.** Extract the [browser ZIP for your version](../README.md#download-compound)
+into a separate folder. Move its `content/` folder aside and copy your backed-up `content/`
 into its place. Reapply settings such as `pageTitle` in [quartz.config.yaml](../quartz.config.yaml).
 Start the new copy and check a few notes and links before retiring the old folder.
 
@@ -112,7 +112,7 @@ Start the new copy and check a few notes and links before retiring the old folde
 
 ## Use your preferred AI
 
-In the source build, open **Settings & tools** for **Use with AI**, **Import & backup** and the graph. This build also includes [Ask notebook](development.md#ask-a-question).
+In the beta, open **Settings & tools** for **Use with AI**, **Import & backup** and the graph. This build also includes [Ask notebook](development.md#ask-a-question).
 You can search passages offline or explicitly send selected excerpts to a supported model.
 
 Compound works without an AI account. Choose a workflow based on what your assistant can read.
