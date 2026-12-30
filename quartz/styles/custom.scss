@@ -3025,3 +3025,38 @@ body:has(header.focused) #note-panel {
     }
   }
 }
+
+.sync-panel {
+  .sync-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    text-transform: capitalize;
+  }
+  input[type="checkbox"] {
+    accent-color: var(--accent);
+    margin-right: 8px;
+  }
+  textarea {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  details {
+    border-top: 1px solid var(--lightgray);
+    padding: 3px 0;
+  }
+  .plan-actions {
+    flex-wrap: wrap;
+  }
+}
+.sync-panel {
+  .sync-submit {
+    margin-top: 18px;
+    .primary {
+      width: 100%;
+    }
+  }
+  .choose-notes summary {
+    color: var(--dark);
+    font-weight: 550;
+  }
+}

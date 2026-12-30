@@ -6,14 +6,14 @@ import { crc32 } from "node:zlib"
 import { createHash } from "node:crypto"
 import { buffer } from "node:stream/consumers"
 import { portableMarker } from "./note.mjs"
-import { attachmentType } from "./attachments.mjs"
+import { mediaType } from "./attachments.mjs"
 import { safeFolder } from "./snapshots.mjs"
 import { maxBytes, planAdditions, vaultRequest, VaultError } from "./vault.mjs"
 
 // Only follow links written by Compound. Never walk the attachments folder,
 // resolve arbitrary Markdown destinations or fetch a remote image.
 const link =
-  /\x60{3}[\s\S]*?(?:\x60{3}|$)|~{3}[\s\S]*?(?:~{3}|$)|\x60[^\x60\n]*\x60|(!?\[[^\]\n]*\]\()((?:\.\.\/)*)(attachments\/[a-z0-9-]{1,48}-[a-f0-9]{8}-[a-f0-9]{3}\.(?:png|jpg|webp|gif|pdf))\)/g
+  /\x60{3}[\s\S]*?(?:\x60{3}|$)|~{3}[\s\S]*?(?:~{3}|$)|\x60[^\x60\n]*\x60|(!?\[[^\]\n]*\]\()((?:\.\.\/)*)(attachments\/(?:[a-z0-9-]{1,48}-[a-f0-9]{8}-[a-f0-9]{3}\.(?:png|jpg|webp|gif|pdf)|voice-[a-f0-9]{24}\.(?:webm|m4a|wav)))\)/g
 const cap = 128 * 1024 * 1024
 
 // Reserve room for the ZIP directory and headers above the uncompressed data limit.
@@ -149,7 +149,7 @@ async function prepareZip(root, zip) {
     if (!entry || entry.uncompressedSize > 12 * 1024 * 1024)
       throw new VaultError("The ZIP is missing a valid attachment. Check " + file)
     const bytes = await checkedBytes(zip, entry)
-    if (attachmentType(bytes) !== file.split(".").pop())
+    if (mediaType(bytes) !== file.split(".").pop())
       throw new VaultError("Unsupported attachment in the ZIP. Check " + file)
     const existing = await destination(root, file)
     if (!existing) media.set(file, bytes)

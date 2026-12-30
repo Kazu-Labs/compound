@@ -35,7 +35,7 @@ export function getStaticResourcesFromPlugins(ctx: BuildCtx) {
         // reload(true) ensures resources like images and scripts are fetched again in firefox
         socket.addEventListener('message', () => {
           if (document.querySelector('.quick.capture')) return
-          const editor = document.querySelector('dialog[open]:has(.capture, .task-list, .work, .editor, .ask)')
+          const editor = document.querySelector('dialog[open]')
           if (!editor) {
             const quick = document.querySelector('.home-capture textarea')
             if (quick && (quick.value || quick.disabled)) return

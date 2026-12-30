@@ -28,6 +28,16 @@ try {
       filter: (path) => !basename(path).startsWith("."),
     })
   }
+  // Bake only the public origin into the installer. Never include tokens or notebook keys.
+  if (process.env.COMPOUND_SYNC_URL) {
+    const address = new URL(process.env.COMPOUND_SYNC_URL)
+    if (address.protocol !== "https:" || address.href !== address.origin + "/")
+      throw Error("COMPOUND_SYNC_URL must be a public HTTPS origin without credentials or a path.")
+    await writeFile(
+      join(stage, "scripts", "sync-origin.mjs"),
+      "export const syncOrigin = " + JSON.stringify(address.origin) + "\n",
+    )
+  }
   const version = JSON.parse(await readFile(join(stage, "package.json"), "utf8")).version
   if (
     version !==

@@ -47,7 +47,11 @@ For the [seven notes from the walkthrough](https://github.com/Kazu-Labs/compound
 
 **On your phone**, [download Compound Pocket](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/Compound-Pocket.html) and open it in a browser that supports local HTML.
 Capture ideas offline and transfer them by file. [Phone setup](docs/development.md#capture-on-your-phone)
-covers the hosted option and [optional encrypted sync](docs/relay.md) on a server you control.
+covers the hosted option and [encrypted sync with a private relay](docs/relay.md#private-relay).
+
+**Building from source?** [Pair your phone for automatic sync](docs/relay.md). Choose notes or
+entire collections, scan a one-time code and save offline. The new sync options need a trusted
+HTTPS host and matching Pocket files. They are not included in the beta.2 downloads.
 
 [Beta guide](docs/development.md) · [Release notes](https://github.com/Kazu-Labs/compound/releases/tag/v1.0.0-beta.2) · [SHA-256 checksums](https://github.com/Kazu-Labs/compound/releases/download/v1.0.0-beta.2/SHA256SUMS.txt) · [Web clipper](clipper/README.md) · [Build from source](docs/desktop.md#build-on-your-target-system)
 

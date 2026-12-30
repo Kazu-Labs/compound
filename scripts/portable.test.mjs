@@ -147,3 +147,19 @@ test("sharing exports just the selected note and its own attachments, with no fa
   await assert.rejects(portable(dir, []))
   await assert.rejects(portable(dir, ["notes/unknown.md"]))
 })
+
+test("voice recordings linked to synced notes survive ZIP backup and restore", async (t) => {
+  const source = await notebook(t)
+  const target = await notebook(t)
+  const recording = "attachments/voice-" + "a".repeat(24) + ".webm"
+  const bytes = Buffer.from("1a45dfa3", "hex")
+  await mkdir(join(source, "attachments"))
+  await mkdir(join(source, "inbox"))
+  await writeFile(join(source, recording), bytes)
+  await writeFile(join(source, "inbox/audio.md"), "[Voice](" + recording + ")")
+  const { archive } = await portable(source)
+  const preview = await restoreZip(target, archive)
+  assert.deepEqual(preview.attachments, [recording])
+  await restoreZip(target, archive, preview.token)
+  assert.deepEqual(await readFile(join(target, recording)), bytes)
+})

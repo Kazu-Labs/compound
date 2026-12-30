@@ -1,5 +1,6 @@
 import { Mic, Square } from "lucide-preact"
 import { useEffect, useRef, useState } from "preact/hooks"
+import { randomId } from "../static/pocket/channel.js"
 import { request } from "./vault"
 
 // Whisper's local inference endpoint accepts 16kHz mono PCM WAV.
@@ -99,7 +100,7 @@ export function Voice({ append, busy }: { append: (text: string) => void; busy: 
       wait(false)
     }
   }
-  async function transcribe() {
+  async function useAudio(attach = false) {
     wait(true)
     warn("")
     try {
@@ -110,11 +111,19 @@ export function Voice({ append, busy }: { append: (text: string) => void; busy: 
         reader.onerror = reject
         reader.readAsDataURL(wav)
       })
+      if (attach) {
+        const name = "voice-" + randomId() + ".wav"
+        await request("syncReceive", { media: { [name]: data } })
+        if (alive.current) latest.current("[Voice recording](attachments/" + name + ")")
+        return
+      }
       const { text } = await request<{ text: string }>("transcribe", { data })
       if (alive.current) latest.current(text)
     } catch {
       warn(
-        "Start whisper-server on this computer at port 8178, then retry. You can still download the audio.",
+        attach
+          ? "Try a shorter clip (up to 2.2 MB) or download the recording."
+          : "Start whisper-server on this computer at port 8178, then retry. You can still download the audio.",
       )
     } finally {
       wait(false)
@@ -138,7 +147,10 @@ export function Voice({ append, busy }: { append: (text: string) => void; busy: 
           {file && (
             <>
               <audio controls src={file} />
-              <button type="button" disabled={busy || pending} onClick={transcribe}>
+              <button type="button" disabled={busy || pending} onClick={() => useAudio(true)}>
+                Attach recording
+              </button>
+              <button type="button" disabled={busy || pending} onClick={() => useAudio()}>
                 Transcribe locally
               </button>
               <a download="Voice note.wav" href={file}>

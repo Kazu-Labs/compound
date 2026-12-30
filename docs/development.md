@@ -233,7 +233,7 @@ The backup date only describes copies on this device.
 [See Compound Pocket](preview/pocket.png). Pocket saves thoughts, links and tasks in your phone
 browser. Your computer can be off. Search, edit, complete checkboxes or attach a compressed photo.
 **Dictate** uses on-device recognition where supported. **Record voice** provides a separate
-audio download. Export by file below, or [set up encrypted sync](relay.md) on a trusted host.
+audio download. In the source build, **Save voice note** also syncs short recordings. Export by file below, or [set up encrypted sync](relay.md) on a trusted host.
 See [phone widgets and app shortcuts](../widgets/README.md) for quick access.
 
 1. Open **Settings & tools → Storage & backup → Download phone companion**. Move the HTML
@@ -250,8 +250,8 @@ See [phone widgets and app shortcuts](../widgets/README.md) for quick access.
 Pocket keeps unfinished captures, including the Task choice and selected photo, in local
 browser storage when available. Reopen Pocket to resume the latest draft. A shared link
 opens separately. Select **Resume** below the capture box to switch back. Use **Save here**
-to include a capture in export or sync. Finish edits to existing notes and download voice
-recordings before leaving.
+to include a capture in export or sync. In the current source build you can also opt in to
+sharing unfinished text under **Sync settings**. Finish edits and save recordings before leaving.
 
 **Hosted option for iPhone or Android**. Serve the static app files in
 [`quartz/static/pocket/`](../quartz/static/pocket/) together on a trusted HTTPS origin.

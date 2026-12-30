@@ -20,8 +20,39 @@
         --surface: white;
         --link: #a43f20;
       }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --paper: #1b1a18;
+        --ink: #f4eee8;
+        --muted: #b5aea7;
+        --line: #403e3c;
+        --surface: #262522;
+        --link: #ffab89;
+      }
+
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      article audio,
+      article a,
+      #audio {
+        max-width: 100%;
+      }
+      article a {
+        color: var(--link);
+        overflow-wrap: anywhere;
+      }
+      #paired {
+        margin: 14px 0;
+      }
+      #paired:not([hidden]) + h1 {
+        margin-top: 16px;
+      }
+      #paired details {
+        width: 100%;
+      }
       @media (prefers-color-scheme: dark) {
-        :root {
+        :root:not([data-theme="light"]) {
           --paper: #1b1a18;
           --ink: #f4eee8;
           --muted: #b5aea7;
@@ -117,6 +148,7 @@
       summary {
         cursor: pointer;
       }
+      .edit-tags,
       #search {
         width: 100%;
         box-sizing: border-box;
@@ -211,6 +243,19 @@
       <p id="question"></p>
       <button id="connect">Pair this device</button><button id="cancel">Cancel</button>
     </div>
+    <footer id="paired" hidden>
+      <button id="now">Sync now</button><button id="both" hidden>Keep both versions</button
+      ><button id="pause">Pause</button>
+      <details>
+        <summary>Sync settings</summary>
+        <label
+          ><input id="share-drafts" type="checkbox" /> Share unfinished capture text with paired
+          devices</label
+        >
+        <button id="forget">Disconnect</button>
+      </details>
+      <div id="remote-drafts"></div>
+    </footer>
     <h1>What’s on your mind?</h1>
     <form>
       <textarea
@@ -234,7 +279,8 @@
         <button type="button" id="discard" hidden>Discard draft</button>
       </div>
       <audio controls id="audio" hidden></audio
-      ><a id="keep" hidden download="Voice.webm">Save recording</a>
+      ><a id="keep" hidden download="Voice.webm">Save recording</a
+      ><button id="save-voice" type="button" hidden>Save voice note</button>
     </form>
     <p id="status" role="status">Notes stay on this device. Export before clearing browser data.</p>
     <div id="drafts"></div>
@@ -256,10 +302,6 @@
         pair with a trusted relay from Compound’s settings.
       </p>
     </details>
-    <footer id="paired" hidden>
-      <button id="now">Sync now</button><button id="both" hidden>Keep both versions</button
-      ><button id="forget">Disconnect</button>
-    </footer>
     <script src="pocket.js"></script>
     <script type="module" src="mobile.js"></script>
   </body>

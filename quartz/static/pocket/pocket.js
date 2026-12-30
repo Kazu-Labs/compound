@@ -6,8 +6,8 @@ let items = []
 let photo = "",
   editing = ""
 let changed = () => {}
-let extraControls = () => {}
-// Each in-progress capture has a separate key. Only saved items are synced or exported.
+let renderControls = () => () => {}
+// Each in-progress capture has a separate key. Draft sharing is separate from exports.
 const draftPrefix = "compound.pocket.draft."
 let activeDraft = "",
   lastDraft = "",
@@ -144,10 +144,18 @@ function render() {
   get("count").textContent = items.length + " saved here"
   get("export").hidden = !items.length
   get("share").hidden = !items.length || !navigator.canShare
+  const extraControls = renderControls()
+  const query = (get("search").value || "").toLowerCase()
   for (const item of items) {
     const article = document.createElement("article")
-    const query = (get("search").value || "").toLowerCase()
-    if (query && !(item.text + " " + (item.title || "")).toLowerCase().includes(query)) continue
+    if (
+      query &&
+      ![item.title, item.text, item.collection, item.tags, item.starred ? "starred" : ""]
+        .join(" ")
+        .toLowerCase()
+        .includes(query)
+    )
+      continue
     if (
       item.title &&
       item.title !== item.text.trim() &&
@@ -202,7 +210,13 @@ function backup() {
         "---",
         "title: " + JSON.stringify(title),
         "date: " + date,
-        "tags: [pocket]",
+        "tags: " +
+          JSON.stringify(
+            (item.tags ?? "pocket")
+              .split(",")
+              .map((tag) => tag.trim())
+              .filter(Boolean),
+          ),
         "---",
         "",
         asBody(item),

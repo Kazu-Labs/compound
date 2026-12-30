@@ -1,5 +1,6 @@
 import { preferences } from "./preferences"
-import { Pairing, useSync } from "./Sync"
+import { Pairing } from "./Sync"
+import { useSync } from "./useSync"
 import { Sharing } from "./Sharing"
 import { Reminders } from "./Reminders"
 import { Agenda, Sample, Storage, Customize } from "./Home"
@@ -191,7 +192,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
   const recent = dashboard && !searching
   const [, redraw] = useState(0)
   const prefs = preferences(info?.id)
-  const devices = useSync(info?.id, notes, !params.has("quick"))
+  const devices = useSync(info, !params.has("quick"), setStars)
 
   useEffect(() => {
     Promise.all([
@@ -353,6 +354,7 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         onClick={() => {
           const next = active ? stars.filter((s) => s !== note.slug) : [...stars, note.slug]
           setStars(next)
+          window.dispatchEvent(new Event("compound-change"))
           try {
             localStorage.setItem(
               info?.external ? "compound.stars." + info.id : "compound.stars",
@@ -600,13 +602,15 @@ function Workspace({ root, title, capture }: { root: string; title: string; capt
         )}
         {devices.state && (
           <button class="help" onClick={() => open("pair")}>
-            {devices.busy
-              ? "Syncing…"
-              : devices.conflict
-                ? "Review changes"
-                : devices.status && devices.status !== "Synced"
-                  ? "Check sync"
-                  : "Devices synced"}
+            {devices.state.paused
+              ? "Sync paused"
+              : devices.busy
+                ? "Syncing…"
+                : devices.conflict
+                  ? "Review changes"
+                  : devices.status && devices.status !== "Synced"
+                    ? "Check sync"
+                    : "Devices synced"}
           </button>
         )}
         <button class="help" onClick={() => open("settings")}>

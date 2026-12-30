@@ -1,4 +1,4 @@
-const version = "compound-pocket-v5"
+const version = "compound-pocket-v7"
 const assets = [
   "./",
   "./pocket.js",

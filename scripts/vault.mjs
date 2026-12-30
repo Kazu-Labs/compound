@@ -1,3 +1,4 @@
+import { syncOrigin } from "./sync-origin.mjs"
 import { finishTask } from "../quartz/static/pocket/schedule.js"
 import { calendarDay, captureText, dueSuffix, unfinished } from "./workflows.mjs"
 import { createHash, randomUUID } from "node:crypto"
@@ -14,7 +15,7 @@ import {
   readRecord,
   restored,
 } from "./snapshots.mjs"
-import { attach } from "./attachments.mjs"
+import { attach, receiveMedia, readMedia } from "./attachments.mjs"
 import { walkContent } from "./lib.mjs"
 import { collections, prepareNote, wikiLinks } from "./note.mjs"
 
@@ -327,8 +328,39 @@ export async function vaultRequest(directory, input) {
   const root = await realpath(directory)
   const files = inventory(root)
   switch (input.action) {
+    case "syncReceive": {
+      try {
+        await receiveMedia(root, input.media)
+      } catch {
+        throw new VaultError(
+          "Check synced attachments for an unsupported format or filename conflict.",
+        )
+      }
+      return {}
+    }
+    case "syncMedia":
     case "syncRead": {
       const selected = Object.entries(input.files)
+      const paired = new Set(Object.values(input.files))
+      const assigned = new Set(Object.keys(input.files))
+      if (Array.isArray(input.collections) && /^[a-f0-9]{24}$/.test(input.device))
+        for (const file of files) {
+          const collection = file.split("/")[0]
+          if (
+            validPath(file) &&
+            collections.includes(collection) &&
+            input.collections.includes(collection) &&
+            !paired.has(file)
+          ) {
+            // A moved note keeps its ID. Reusing its old path must create a new note,
+            // with the same ID on retries until the client stores the mapping.
+            const seed = input.device + ":" + file
+            let id = hash(seed).slice(0, 24)
+            for (let i = 1; assigned.has(id); i++) id = hash(seed + "\0" + i).slice(0, 24)
+            assigned.add(id)
+            selected.push([id, file])
+          }
+        }
       if (selected.length > 2500) throw new VaultError("Sync up to 2,500 notes.")
       const result = []
       let bytes = 0
@@ -339,10 +371,30 @@ export async function vaultRequest(directory, input) {
         if (!file || !validPath(file)) continue
         const text = await source(root, file)
         const { meta, title, body, tags } = parseNote(text, file)
-        if (hidden(meta)) continue
+        if (hidden(meta) || meta.private || !body.trim()) continue
         bytes += Buffer.byteLength(text)
         if (bytes > 3000000) throw new VaultError("Sync up to 3 MB of notes.")
-        result.push({ id, title, text: body, tags, file, revision: hash(text) })
+        result.push({
+          id,
+          title,
+          text: body,
+          tags,
+          file,
+          slug: slugifyFilePath(file),
+          revision: hash(text),
+        })
+      }
+      if (input.action === "syncMedia") {
+        try {
+          return await readMedia(
+            root,
+            result.map((item) => item.text),
+          )
+        } catch {
+          throw new VaultError(
+            "Check the selected attachments. Include up to 2.2 MB of local images, recordings or PDFs.",
+          )
+        }
       }
       return result
     }
@@ -375,6 +427,7 @@ export async function vaultRequest(directory, input) {
       }
       return {
         id,
+        syncOrigin: process.env.COMPOUND_SYNC_URL || syncOrigin,
         external: !!process.env.COMPOUND_EXTERNAL,
         examples: (await pristine(root, files)).length,
         backupWarning,

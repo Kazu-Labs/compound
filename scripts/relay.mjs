@@ -1,4 +1,5 @@
 // One private relay per notebook. Only encrypted snapshots and their revision leave clients.
+import { snapshot, syncService, folderStorage, webdavStorage } from "./sync-service.mjs"
 import { createServer } from "node:http"
 import { randomUUID, timingSafeEqual } from "node:crypto"
 import { readFile, writeFile, rename } from "node:fs/promises"
@@ -14,8 +15,8 @@ const types = {
   "sw.js": "text/javascript",
   "icon.png": "image/png",
 }
-export function relay(file, token) {
-  if (!/^[a-zA-Z0-9_-]{32,128}$/.test(token || ""))
+export function relay(file, token, service) {
+  if (!service && !/^[a-zA-Z0-9_-]{32,128}$/.test(token || ""))
     throw Error("Set COMPOUND_RELAY_TOKEN to a random URL-safe secret of at least 32 characters.")
   let writing = false
   return createServer(async (req, res) => {
@@ -29,7 +30,7 @@ export function relay(file, token) {
       res.setHeader("Referrer-Policy", "no-referrer")
       res.setHeader(
         "Content-Security-Policy",
-        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; media-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'",
+        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; media-src 'self' blob: data:; connect-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'",
       )
       const name = req.url.split("?")[0].slice(1) || "index.html"
       if (req.method === "GET" && Object.hasOwn(types, name)) {
@@ -39,12 +40,23 @@ export function relay(file, token) {
           await readFile(new URL("../quartz/static/pocket/" + name, import.meta.url)),
         )
       }
-      if (name !== "snapshot") return reply(404)
+      if (
+        name !== "snapshot" &&
+        !(
+          service &&
+          ["create", "create-cloud", "join", "invite", "devices", "revoke"].includes(name)
+        )
+      )
+        return reply(404)
       res.setHeader("Access-Control-Allow-Origin", "*")
-      res.setHeader("Access-Control-Allow-Headers", "authorization, if-match, content-type")
-      res.setHeader("Access-Control-Allow-Methods", "GET, PUT")
+      res.setHeader(
+        "Access-Control-Allow-Headers",
+        "authorization, if-match, if-none-match, content-type, x-compound-sync, x-compound-device",
+      )
+      res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST")
       res.setHeader("Access-Control-Expose-Headers", "ETag")
       if (req.method === "OPTIONS") return reply(204)
+      if (service) return await service(req, res, name, reply)
       const auth = Buffer.from(req.headers.authorization || "")
       const expected = Buffer.from("Bearer " + token)
       if (auth.length !== expected.length || !timingSafeEqual(auth, expected)) return reply(401)
@@ -56,36 +68,21 @@ export function relay(file, token) {
           throw e
         }
       }
-      if (req.method === "GET") {
-        const snapshot = await load()
-        res.setHeader("ETag", snapshot.etag)
-        res.setHeader("Content-Type", "application/octet-stream")
-        return reply(200, Buffer.from(snapshot.data, "base64"))
-      }
-      if (req.method !== "PUT") return reply(405)
-      const chunks = []
-      let total = 0
-      for await (const chunk of req) {
-        total += chunk.length
-        if (total > 3000000) return reply(413)
-        chunks.push(chunk)
-      }
-      if (total < 28) return reply(400)
       if (writing) return reply(409)
       writing = true
       try {
-        if (req.headers["if-match"] !== (await load()).etag) return reply(412)
-        const temp = file + "." + randomUUID()
-        await writeFile(
-          temp,
-          JSON.stringify({
-            etag: '"' + randomUUID() + '"',
-            data: Buffer.concat(chunks).toString("base64"),
-          }),
-          { mode: 0o600, flag: "wx" },
-        )
-        await rename(temp, file)
-        return reply(204)
+        return await snapshot(req, res, reply, {
+          load,
+          async save(id, bytes) {
+            const temp = file + "." + randomUUID()
+            await writeFile(
+              temp,
+              JSON.stringify({ etag: '"' + randomUUID() + '"', data: bytes.toString("base64") }),
+              { mode: 0o600, flag: "wx" },
+            )
+            await rename(temp, file)
+          },
+        })
       } finally {
         writing = false
       }
@@ -96,9 +93,30 @@ export function relay(file, token) {
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const file = process.env.COMPOUND_RELAY_FILE
-  if (!file) throw Error("Set COMPOUND_RELAY_FILE to a file outside your notebook and web root.")
+  const env = process.env
+  if (env.COMPOUND_WEBDAV_URL && env.COMPOUND_CLOUD_FOLDER)
+    throw Error("Choose a cloud folder or WebDAV.")
+  const service = env.COMPOUND_SYNC_DIR
+    ? await syncService(resolve(env.COMPOUND_SYNC_DIR), {
+        registration: env.COMPOUND_REGISTRATION_TOKEN,
+        limit: Number(env.COMPOUND_BOOK_LIMIT || 100),
+        storage: env.COMPOUND_WEBDAV_URL
+          ? webdavStorage(
+              env.COMPOUND_WEBDAV_URL,
+              env.COMPOUND_WEBDAV_USER,
+              env.COMPOUND_WEBDAV_PASSWORD,
+            )
+          : env.COMPOUND_CLOUD_FOLDER
+            ? folderStorage(resolve(env.COMPOUND_CLOUD_FOLDER))
+            : undefined,
+      })
+    : undefined
+  if (!file && !service)
+    throw Error("Set COMPOUND_RELAY_FILE to a file outside your notebook and web root.")
   const port = Number(process.env.PORT || 8787)
-  relay(resolve(file), process.env.COMPOUND_RELAY_TOKEN).listen(port, "127.0.0.1", () =>
-    console.log("Private relay listening on loopback port " + port),
+  relay(file && resolve(file), process.env.COMPOUND_RELAY_TOKEN, service).listen(
+    port,
+    "127.0.0.1",
+    () => console.log("Private relay listening on loopback port " + port),
   )
 }

@@ -1,4 +1,5 @@
 export type VaultInfo = {
+  syncOrigin?: string
   lastBackup?: number
   id: string
   examples: number
